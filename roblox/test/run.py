@@ -10,5 +10,5 @@ for k,f in[('Arena','src/Arena.luau'),('Vehicle','src/Vehicle.luau'),('Look','sr
 for i in range(-(-len(raw)*4//3//180000)+1):o.append(f'MOD.D{i+1:02d}=function() return "" end\n')
 o.append('local function GAME()\n'+open('src/Game.client.luau').read().replace('local list = {}','local list = {} _LIST = list').replace('local okay, failure','_LIST=nil local okay, failure')+'\nif not okay then error(failure) end\nend\n')
 o.append(open(sys.argv[1]).read());s='\n'.join(o).replace('local PACK_LEN','local _LIST\nlocal PACK_LEN',1)
-open('test/all.luau','w').write(s);r=subprocess.run(['/home/claude/luau-lang/luau/build/luau','-O2','--codegen','test/all.luau'],capture_output=True,text=True,timeout=500);open('out/run.txt','w').write(r.stdout)
+s=s.replace('local _LIST','local MAXM, MAXP, LOSE = '+(sys.argv[2] if len(sys.argv)>2 else 'nil, nil, nil')+'\nlocal _LIST',1);open('test/all.luau','w').write(s);r=subprocess.run(['/home/claude/luau-lang/luau/build/luau','-O2','--codegen','test/all.luau'],capture_output=True,text=True,timeout=500);open('out/run.txt','w').write(r.stdout)
 print('\n'.join(l[:300] for l in r.stdout.split('\n') if not l.startswith(('M ','S ','G '))));print(r.stderr[-3000:])

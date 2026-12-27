@@ -29,7 +29,7 @@ CFrame.fromAxisAngle = function(ax, a) local c, s = math.cos(a), math.sin(a) loc
 local UDim2 = { new = function(a, b, c, d) return { a, b, c, d } end, fromScale = function(a, c) return { a, 0, c, 0 } end, fromOffset = function(b, d) return { 0, b, 0, d } end }
 local Font = { new = function(f, w, s) return { f, w, s } end }
 local Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { __index = function(q, n) local v = { Name = n, Value = 200, E = k } q[n] = v return v end }) t[k] = e return e end })
-local Content = { fromObject = function(o) return { Object = o } end }
+local Content = { fromObject = function(o) return { Object = o, SourceType = Enum.ContentSourceType.Object } end }
 -- instances. what each class may have
 local BASE = { "Name", "Parent" }
 local PART = { "Anchored", "CanCollide", "CanQuery", "CanTouch", "CastShadow", "Material", "Color", "Transparency", "Size", "CFrame" }
@@ -45,24 +45,28 @@ local function make(cls)
 	INST[o] = d table.insert(INST, o) return o
 end
 function M:Destroy() INST[self].Parent = nil end function M:GetChildren() return self.kids end function M:IsA(c) return self.ClassName == c end
-function M:Clone() local o = make(self.ClassName) for k, v in INST[self] do if k ~= "Parent" and k ~= "kids" then INST[o][k] = v end end if LOSE then INST[o].MeshContent = {} INST[o].item = nil end return o end
+function M:Clone() local o = make(self.ClassName) for k, v in INST[self] do if k ~= "Parent" and k ~= "kids" then INST[o][k] = v end end if LOSE then INST[o].MeshContent = { SourceType = Enum.ContentSourceType.None } INST[o].item = nil end return o end
 local shot = { X = 1200, Y = 675 }
 function M:WorldToViewportPoint(p) local c = INST[self].CFrame local v = p - c.Position local x, y, z = vector.dot(v, c.x), vector.dot(v, c.y), -vector.dot(v, c.z) local f = shot.Y / 2 / math.tan(math.rad(INST[self].FieldOfView) / 2) return { X = shot.X / 2 + x / z * f, Y = shot.Y / 2 - y / z * f, Z = z }, z > 0 end
 local Instance = { new = make }
 -- meshes and pictures
-local EM = {} EM.__index = EM local count = { calls = 0, set = 0 }
-function EM:AddVertex(p) assert(type(p) == "vector") count.calls += 1 table.insert(self.v, p) assert(#self.v <= 60000, "too many vertices") return #self.v end
+-- like a Play Solo client: only so many editable things alive at once
+local ALIVE, PIX, MOSTM, MOSTP = 0, 0, MAXM or 8, MAXP or 16 * 1048576
+local EM = {} EM.__index = EM
+function EM:Destroy() assert(not self.dead) self.dead = true ALIVE -= 1 end local count = { calls = 0, set = 0 }
+function EM:AddVertex(p) assert(not self.dead) assert(type(p) == "vector") count.calls += 1 table.insert(self.v, p) assert(#self.v <= 60000, "too many vertices") return #self.v end
 function EM:AddUV(p) count.calls += 1 assert(p.X >= -0.01 and p.X <= 1.01 and p.Y >= -0.01 and p.Y <= 1.01, "uv out of range") table.insert(self.u, p) return #self.u end
 function EM:AddColor(c, a) assert(a == 1) count.calls += 1 table.insert(self.c, c) return #self.c end
-function EM:SetColor(i, c) assert(self.c[i] and c) count.set += 1 self.c[i] = c end
+function EM:SetColor(i, c) assert(not self.dead, 'painted a dead mesh') assert(self.c[i] and c) count.set += 1 self.c[i] = c end
 function EM:AddTriangle(a, b, c) count.calls += 1 assert(self.v[a] and self.v[b] and self.v[c], "no such vertex") assert(a ~= b and b ~= c and a ~= c, "flat triangle") table.insert(self.t, { a, b, c }) assert(#self.t <= 20000, "too many triangles") return #self.t end
 function EM:SetFaceUVs(f, q) assert(#q == 3 and self.u[q[1]] and self.u[q[2]] and self.u[q[3]]) self.t[f].uv = q end
 function EM:SetFaceColors(f, q) assert(#q == 3 and self.c[q[1]]) self.t[f].col = q[1] end
 local Asset = {}
-function Asset:CreateEditableMesh() local m = setmetatable({ v = {}, u = {}, c = {}, t = {} }, EM) table.insert(MESHES, m) m.id = #MESHES return m end
-function Asset:CreateMeshPartAsync(c, o) local m = c.Object local lo, hi = m.v[1], m.v[1] for _, v in m.v do lo = vector.min(lo, v) hi = vector.max(hi, v) end local p = make("MeshPart") p.Size = hi - lo m.size = hi - lo m.mid = (lo + hi) * 0.5 assert(vector.magnitude(m.mid) < 0.03 * math.max(1, vector.magnitude(m.size) * 0.01), "mesh not centred " .. tostring(m.mid)) INST[p].item = m INST[p].MeshContent = c return p end
+function Asset:CreateEditableMesh() if ALIVE >= MOSTM then return nil end ALIVE += 1 PEAK = math.max(PEAK or 0, ALIVE) local m = setmetatable({ v = {}, u = {}, c = {}, t = {} }, EM) table.insert(MESHES, m) m.id = #MESHES return m end
+function Asset:CreateDataModelContentAsync(c) assert(not c.Object.dead) return Enum.CreateContentResult.Success, { SourceType = Enum.ContentSourceType.Opaque, was = c.Object } end
+function Asset:CreateMeshPartAsync(c, o) if c.Object then assert(not c.Object.dead) end local m = c.Object or c.was local lo, hi = m.v[1], m.v[1] for _, v in m.v do lo = vector.min(lo, v) hi = vector.max(hi, v) end local p = make("MeshPart") p.Size = hi - lo m.size = hi - lo m.mid = (lo + hi) * 0.5 assert(vector.magnitude(m.mid) < 0.03 * math.max(1, vector.magnitude(m.size) * 0.01), "mesh not centred " .. tostring(m.mid)) INST[p].item = m INST[p].MeshContent = c return p end
 local IMG = 0
-function Asset:CreateEditableImage(o) IMG += 1 return { id = IMG, size = o.Size, WritePixelsBuffer = function(s, p, z, b) assert(buffer.len(b) == z.X * z.Y * 4) end } end
+function Asset:CreateEditableImage(o) local by = o.Size.X * o.Size.Y * 4 if PIX + by > MOSTP then return nil end PIX += by return { id = IMG + 1, size = o.Size, Destroy = function(s) PIX -= by IMG += 1 end, WritePixelsBuffer = function(s, p, z, b) assert(buffer.len(b) == z.X * z.Y * 4) end } end
 local Enc = {}
 function Enc:Base64Decode(b) return buffer.create(PACK_LEN) end
 local nth = 0
