@@ -1,14 +1,17 @@
 # Splintered Carbon
 
-Vehicular combat for up to eight players, in the browser. An original game with four armed cars, one arena, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
+Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, one arena, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
 
 ![A car going up in flames](docs/explosion.jpg)
 
 ![Title screen](docs/title.jpg)
 
+![The ten vehicles](docs/vehicles.jpg)
+
 - **Play from one file:** open `dist/Splintered-Carbon.html`.
 - **Play from source:** `npm start`, then http://localhost:8080. The folder also works on GitHub Pages as it is.
-- **Test:** `npm i`, then `node tests/play.mjs`, `node tests/peer.mjs`, `node tests/pad.mjs`, `node tests/arms.mjs`, `node tests/tutorial.mjs`, `node --import ./tests/three-hook.mjs tests/drive.mjs` (and `ramps.mjs`).
+- **Test:** `npm i`, then `npm test`. The other tests are in `tests/`; `drive.mjs` and `ramps.mjs` need `node --import ./tests/three-hook.mjs`.
+- **Check the vehicles:** `npm run audit`. Required for every new vehicle, see [docs/ONBOARDING.md](docs/ONBOARDING.md).
 - **Rebuild the single file:** `npm run build`.
 
 ## Controls
@@ -24,6 +27,21 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 | Special attack | F | LB |
 | Camera, look behind | C, V | View, R3 |
 | Pause | Esc | Menu |
+
+## Vehicles
+
+| Vehicle | Kind | Health | Special attack |
+|---|---|---|---|
+| Ironwake | Muscle | 320 | Rocket ram: two seconds of thrust |
+| Tensile | Tuner | 270 | Rocket swarm: eight small rockets that split up |
+| Sharkbite | Supercar | 255 | Bite: a burst of speed. Hits hurt them and patch you up |
+| Last Fare | Taxi | 330 | Oil slick: whoever follows you spins |
+| Scorpion | Recon | 370 | Artillery: six shells on whoever is in front |
+| Warhorse | Pickup | 390 | Overdrive: six seconds of blast rounds, no overheating |
+| Frostbite Express | Delivery | 420 | Cold front: everyone close to you crawls |
+| Crusher 88 | Wrecker | 440 | Tow hook: yanks the car in front of you |
+| Deadweight | Semi | 500 | Air horn: a shockwave |
+| Marrow | Motorcycle | 210 | Vanish: six seconds, and your first hits do double damage |
 
 ## Weapons
 
@@ -49,7 +67,9 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 
 | File | What it does |
 |---|---|
-| `js/cars.js` | The four cars: numbers, paint, armour, guns |
+| `models/` | The Blender scripts that model each vehicle and the rider. `sh models/build.sh` rebuilds them all |
+| `js/cars.js` | The ten vehicles: numbers, paint, turrets, the rider's arms |
+| `js/cardata.js` | The packed models. Made by `models/pack.py` |
 | `js/arena.js`, `js/arenaart.js` | The Kiln: what is solid, and how it looks |
 | `js/physics.js` | Infini-Rally's physics. `EASY` at the top sets grip, lean and how firmly slides are caught |
 | `js/drive.js`, `js/world.js`, `js/deck.js` | Fit that physics to this arena |
@@ -60,4 +80,4 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 | `js/pad.js` | Controllers |
 | `js/net.js`, `js/p2p.js` | Lobbies and messages |
 
-Car meshes, physics and engine sound come from Infini-Rally. Three.js and PeerJS are MIT licensed (see `vendor/`).
+Physics and engine sound come from Infini-Rally. Three.js and PeerJS are MIT licensed (see `vendor/`).

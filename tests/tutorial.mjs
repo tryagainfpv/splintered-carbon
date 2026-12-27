@@ -9,7 +9,7 @@ await E(()=>{G.hold=true;window.set=(i,v)=>{P.buttons[i]={pressed:v>.1,value:v}}
  window.face=(done,b)=>{for(let i=0;i<900&&!done();i++){const m=G.me.b,q=G.tut.aim.b.p;let e=Math.atan2(q.x-m.p.x,q.z-m.p.z)-m.yaw;while(e>3.14)e-=6.283;while(e<-3.14)e+=6.283;P.axes[0]=Math.max(-1,Math.min(1,-e*3));set(7,m.vf<4&&Math.abs(e)>.04?.6:0);const ready=Math.abs(e)<.12;set(b,ready&&(b===0||i%50<8)?1:0);run(1)}rest();return done()}});
 await E('run(30)');await pic('front');await E('tap(15);tap(0);run(20)');ok('Tutorial opens the range',await E('!!G.tut&&G.list.length===1&&G.me.b.p.x>400'));await pic('1');
 const next=async(n,r)=>{ok(n,r,await E('G.tut&&[G.tut.i,G.me.b.p.toArray().map(Math.round).join()]'));await E('rest();run(75)')};
-await next('gates',await E('to(413,-58,()=>G.tut.n>0)&&to(428,-44,()=>G.tut.n>1)&&to(414,-30,()=>G.tut.n>2)'));ok('on to braking',await E('L()')===1);
+await next('gates',await E('to(415.5,-58,()=>G.tut.n>0)&&to(424.5,-43,()=>G.tut.n>1)&&to(416,-28,()=>G.tut.n>2)'));ok('on to braking',await E('L()')===1);
 await next('stops in the box',await E('to(420,-13,()=>G.tut.wait>0,{stop:1})'));await pic('3');
 await next('handbrake turn',await E('(()=>{to(420,40,()=>G.me.b.vf>10);set(7,.6);P.axes[0]=1;set(5,1);for(let i=0;i<240&&!G.tut.wait;i++)run(1);return G.tut.wait>0})()'));
 await next('picks up the weapon',await E('to(420,22,()=>G.tut.wait>0)'));ok('has heat seekers',await E('G.me.am.seek>0'));await pic('5');

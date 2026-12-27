@@ -1,0 +1,10 @@
+// Pictures of the title screen, the car picker and each special attack.
+import {launch,open,srv} from './drv.mjs';import {execFileSync} from 'child_process';const b=await launch(),p=await open(b,'/index.html',{viewport:{width:1200,height:675}});await p.waitForFunction('window.G&&G.ready',null,{timeout:120000});const f=[],E=x=>p.evaluate(x),pic=async()=>{await E('G.frame(1/60)');const n=`shots/_t${f.length}.png`;await p.screenshot({path:n,timeout:90000});f.push(n)};
+await E('G.hold=true;0');await E('G.frame(.5,false)');await pic();await E(`document.getElementById('play').click()`);for(const k of['deadweight','marrow'])await E(`[...document.querySelectorAll('#pick button')].find(b=>b.dataset.k==='${k}').click();G.frame(2,false)`),await pic();
+await E(()=>{document.getElementById('solo').click();G.think=()=>{};window.run=n=>{for(let i=0;i<n;i++)G.frame(1/60,false)};window.sp=(car,D,n,v=0)=>{for(const o of[...G.oils,...G.ropes])G.scene.remove(o.m);G.oils=[];G.ropes=[];G.jobs=[];G.shots.forEach(s=>G.scene.remove(s.m));G.shots=[];G.fx.P=[];G.enter('You',car);const m=G.me,L=G.list.filter(f=>f.bot);L.forEach((f,i)=>{f.dead=i>2;f.back=1e9;f.m.root.visible=!f.dead;if(!f.dead){f.wk=false;f.reset();f.hp=f.max;f.safe=0;f.b.place(52+[0,-6,6][i],-40+D+i*4,1+i)}});m.dead=false;m.wk=false;m.back=1e9;m.reset();m.safe=0;m.m.root.visible=true;m.b.place(52,-40,0);m.b.v.set(0,0,v);m.b.gear=2;run(30);m.sp=1;m.want.sp=1;run(n)}});
+for(const[k,D,n,v]of[['tensile',30,34],['sharkbite',18,24],['lastfare',-9,60,14],['warhorse',24,30],['frostbite',10,14],['crusher',20,9],['deadweight',10,14],['marrow',22,30],['ironwake',22,30]]){await E(`sp('${k}',${D},${n},${v||0})`);if(k==='lastfare')await E('K_=1');await pic()}
+execFileSync('python3',['-c',`from PIL import Image
+import sys
+f=sys.argv[1:];W=Image.new('RGB',(1800,338*((len(f)+2)//3)))
+for i,k in enumerate(f):W.paste(Image.open(k).convert('RGB').resize((600,338)),((i%3)*600,(i//3)*338))
+W.save('shots/tour.jpg',quality=90)`,...f]);console.log(p.errs.length+' errors');await b.close();srv.close();

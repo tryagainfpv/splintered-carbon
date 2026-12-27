@@ -71,7 +71,7 @@ for(const[x,z]of[[46,-22],[-46,-4],[34,46]])post('stack',x,z,1.7,0,9);
 
 // ---- the firing range
 const GX=RANGE.x;for(const q of[-1,1]){box('wall',GX+q*(RANGE.w+.6),0,.6,RANGE.z+1.2,0,5.4);box('wall',GX,q*(RANGE.z+.6),RANGE.w,.6,0,q>0?8:5.4)}
-export const gates=[[GX-7,-58],[GX+8,-44],[GX-6,-30]],BOX=[GX,-13],PYLON=[GX,4];
+export const gates=[[GX-4.5,-58],[GX+4.5,-43],[GX-4,-28]],BOX=[GX,-13],PYLON=[GX,4];
 for(const[x,z]of gates)for(const q of[-4.6,4.6])post('gate',x+q,z,.35,0,5);
 post('pylon',PYLON[0],PYLON[1],.9,0,3);
 for(const q of[-1,1])for(let i=0;i<4;i++)box('block',GX+q*30,20+i*18,.7,2.6,0,1.3);

@@ -10,7 +10,7 @@ export function toon(o={}){
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRP,vRN,vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRP=position;vRN=normal;vWP=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRP,vRN,vWP;uniform float uGloss;float gG;'+head)
      .replace('#include <color_fragment>',(lamps?'float lit=step(1.02,max(vColor.r,max(vColor.g,vColor.b)));diffuseColor.rgb*=mix(vColor.rgb,vec3(.02),lit);':'#include <color_fragment>')+`\ngG=1.;{vec3 p=${world?'vWP':'vRP'},n=normalize(vRN),c=diffuseColor.rgb;${colour}\ndiffuseColor.rgb=c;}`)
-     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>'+(lamps?'\ntotalEmissiveRadiance+=lit*max(vColor.rgb-1.,vec3(0.))*3.;':''))
+     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>'+(lamps?'\ntotalEmissiveRadiance+=lit*max(vColor.rgb-1.,vec3(0.))*'+(uniforms.uB?'uB*1.1':'3.')+';':''))
      .replace('#include <opaque_fragment>',`{vec3 V=normalize(vViewPosition),R=reflect(-V,normal);float f=1.-max(dot(V,normal),0.);vec3 W=(vec4(R,0.)*viewMatrix).xyz;
        #if NUM_DIR_LIGHTS>0
        float sp=dot(R,directionalLights[0].direction);outgoingLight+=directionalLights[0].color*(smoothstep(.955,.965,sp)*.32+smoothstep(.80,.81,sp)*.06)*uGloss*gG;
