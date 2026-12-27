@@ -1,0 +1,5 @@
+// Leaning on a corner with the wheels turned: a car must always be able to back out.
+import {CARS,prepare} from '../js/cars.js';import {loadModels} from '../js/models.js';import {Body} from '../js/drive.js';import {setMap} from '../js/arena.js';
+let bad=0;await loadModels();prepare();
+for(const[k,x,z,yaw,st]of[['lastfare',-62.9,-1.1,.8,-1],['lastfare',-62.9,-1.1,.8,0],['lastfare',-62.9,-1.1,.8,1],['frostbite',68.6,31.4,-.4,1],['frostbite',68.6,31.4,-.4,0],['frostbite',-2.3,-75.2,.7,1],['frostbite',-2.3,-75.2,.7,0],['frostbite',-39.2,13.8,-1.3,1]]){setMap(k==='frostbite'&&x===-39.2?'breaker':'kiln');const b=new Body(CARS[k],true);b.place(x,z,yaw);const o=[];let ev=0;for(let i=0;i<180;i++){b.ctl.brake=1;b.ctl.throttle=0;b.ctl.steer=st;b.run(1/60);ev+=b.events.length;b.events.length=0;if(i%30===29)o.push(Math.hypot(b.p.x-x,b.p.z-z).toFixed(1)+'/'+b.vf.toFixed(1))}if(Math.hypot(b.p.x-x,b.p.z-z)<2.5)bad++;console.log(Math.hypot(b.p.x-x,b.p.z-z)<2.5?'FAIL':'ok  ',k,x,z,'steer',st,o.join(' '),'events',ev)}
+process.exit(bad?1:0);

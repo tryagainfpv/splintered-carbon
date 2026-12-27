@@ -14,7 +14,6 @@ const kiln={name:'The Kiln',line:'A dead carbon-fibre plant around a pit of molt
     // middle: a tower over the bowl, reached by two broad ramps
     box('deck',0,0,10,10,3,3.6);
     box('deck',22.9,0,6.5,13,0,0,3.6,-E,{thick:.6});box('deck',-22.9,0,6.5,13,0,0,3.6,E,{thick:.6});
-    for(const x of[-8.6,8.6])for(const z of[-8.6,8.6])box('steel',x,z,.8,.8,-8,3);
     box('kick',14,40.6,6,6,0,0,3,Math.PI);box('kick',-14,-40.6,6,6,0,0,3,0);
     // north: the press hall, now a roof on pillars. Drive through it any way you like, or climb on top
     const H=66;

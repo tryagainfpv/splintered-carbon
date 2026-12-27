@@ -243,7 +243,7 @@ export class Game{
     if(v>6&&!hb){B.fwd(a);const y=p.y+.9,L=5+v*.45,s=(an,l)=>{const x=Math.sin(B.yaw+an),z=Math.cos(B.yaw+an);return ray(p.x,y,p.z,p.x+x*l,y+a.y*l+.3,p.z+z*l)};const m=s(0,L);if(m<1&&!(see&&D<L*m+3)){const l=s(.45,L),r=s(-.45,L);st=l>r?Math.max(st,.8):Math.min(st,-.8);if(m<.45&&v>12){br=.8;th=0}}}
     // keep out of the resin
     const rr=Math.hypot(p.x,p.z);if(pit&&rr<20&&p.y<-1.5){const e=wrap(Math.atan2(p.x,p.z)-B.yaw);if(rr<15)st=clamp(e*2,-1,1),th=1,br=0}
-    if(Math.abs(v)<1.6&&th>.3)A.stuck+=dt;else A.stuck=Math.max(0,A.stuck-dt*2);if(A.stuck>1){A.stuck=0;A.rev=rand(.8,1.5);A.t=0;A.jam=(A.jam||0)+1;if(A.jam>5){A.jam=0;if(f===this.me){this.hurt(f,999,null,'stuck');return}for(let i=0;i<10;i++)this.fx.puff(p.x+rand(-1,1),p.y+rand(.3,1.5),p.z+rand(-1.5,1.5),{r:.4,grow:2.6,life:.7,col:[.4,.36,.38]});const hp=f.hp;this.spawn(f);f.hp=hp;f.safe=1;return}}if(v>9)A.jam=0;else A.jam=Math.max(0,(A.jam||0)-dt*.12);
+    if(Math.abs(v)<1.6&&th>.3)A.stuck+=dt;else A.stuck=Math.max(0,A.stuck-dt*2);if(A.stuck>1){A.stuck=0;A.rev=rand(.8,1.4)+Math.min(1.4,(A.jam||0)*.45);A.t=0;A.jam=(A.jam||0)+1;if(A.jam>5){A.jam=0;if(f===this.me){this.hurt(f,999,null,'stuck');return}for(let i=0;i<10;i++)this.fx.puff(p.x+rand(-1,1),p.y+rand(.3,1.5),p.z+rand(-1.5,1.5),{r:.4,grow:2.6,life:.7,col:[.4,.36,.38]});const hp=f.hp;this.spawn(f);f.hp=hp;f.safe=1;return}}if(v>9)A.jam=0;else A.jam=Math.max(0,(A.jam||0)-dt*.12);
     if(A.rev>0){A.rev-=dt;k.throttle=0;k.brake=1;k.hand=0;k.steer=clamp(-st,-1,1)}else{k.throttle=th*(v>9?this.D.pace:1);k.brake=br;k.hand=hb;k.steer+=clamp(st-k.steer,-7*dt,7*dt)}
     w.turbo=f.bash>0&&see&&ab<.35&&D<40||this.D.turbo&&(D>34&&ab<.25&&f.tb>.4&&A.m!=='arm'||w.turbo&&f.tb>.05&&ab<.4);
     // trigger work

@@ -67,6 +67,7 @@ function kilnArt(to,wall,metal){const K=new Kit,S=new Kit,wob=c=>{const k=new TH
     for(const q of[-1,1]){const x=q*W*.30;put(S,s,.5,18,.5,'#3c3036',x,y0+13,2.2);put(S,s,5.2,2.8,.5,'#2a2228',x,y0+23,1.8,.35);for(let u=0;u<8;u++)put(S,s,.95,.95,.2,[2.4,2.0,1.5],x-1.8+(u%4)*1.2,y0+22.4+(u>>2)*1.2,1.45+(u>>2)*-.2,.35)}}
   // ---- beyond: stacks, tanks, pylons, cranes, only shapes against the sky
   for(let i=0;i<46;i++){const a=i/46*6.283+R()*.1,d=150+R()*110,x=Math.cos(a)*d,z=Math.sin(a)*d,h=18+R()*46,t=i%5,c=wob(t%2?'#4d3a4a':'#5b4350');if(t===0){K.tube(5+R()*4,h*1.4,c,x,h*.7,z,0,0,0,18,3+R()*2);for(let k=1;k<4;k++)S.tube(5.4,.9,'#8a3f3a',x,h*1.4*k/4.3,z,0,0,0,18,5.1)}else if(t===3){for(let k=0;k<4;k++)S.box(1,h*1.5,1,c,x+(k%2)*6,h*.75,z+(k>>1)*6);for(let k=0;k<8;k++)S.box(7,.6,7,c,x+3,h*1.5*k/8,z+3)}else{K.box(12+R()*22,h,12+R()*22,c,x,h/2,z,0,-a);S.box(8,h*.35,8,c,x,h*1.1,z,0,-a);for(let k=0;k<9;k++)S.box(.9,.9,.3,R()<.5?lamp:[.12,.09,.12],x-Math.cos(a)*(11+R()*1)+Math.sin(a)*(R()-.5)*9,h*(.3+R()*.55),z-Math.sin(a)*(11)-Math.cos(a)*(R()-.5)*9,0,-a+Math.PI/2)}}
+  for(const q of[-1,1])for(const z of[-6,0,6])S.bar([q*9.6,2.9,z],[q*2.5,1.1,z],.22,'#7a4636').bar([q*2.5,1.1,z],[0,2.9,z],.16,'#7a4636');for(const q of[-1,1])S.box(.4,.4,13,'#5a3830',q*2.5,1.1,0);
   weld(to,K,S,wall,metal);
   terrain(to,fl,270,150,(x,z)=>edge(x,z)>EDGE+4?-2:floor(x,z));
   const out=new THREE.Mesh(new THREE.CircleGeometry(700,40).rotateX(-Math.PI/2),toon({color:'#3a2a38',gloss:0}));out.position.y=-9;to.add(out);
