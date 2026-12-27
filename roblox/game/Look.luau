@@ -129,4 +129,11 @@ local grey = { { 90, 90, 90 } }
 function Look.wheelTint(): Color3
 	return Look.tints(grey, { [0] = 1 })[3 * UPS + 4]
 end
+-- Roblox's Neon shines about half as bright again, which turns a warm yellow lime. This is the colour to ask for to get the one that is meant
+function Look.neon(c: Color3): Color3
+	if c.R >= c.G and c.G > c.R * 0.4 and c.B < c.G * 0.72 then
+		return Color3.new(c.R, c.G * 0.66, c.B * 0.7)
+	end
+	return c
+end
 return Look

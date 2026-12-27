@@ -142,10 +142,10 @@ function Fx.spark(self: any, p: vector, v: vector, o: any)
 	end
 	local q = self.embers[n]
 	self.embers[n] = nil
-	local w = max(0.05, (o.w or 0.035) * 1.5)
+	local w = max(0.03, o.w or 0.035)
 	local sp = mag(v)
-	q.Size = Vector3.new(w * S, w * S, (o.fix or clamp(sp * (o.len or 0.035), w, o.max or 9)) * S)
-	q.Color = o.col or HOT
+	q.Size = Vector3.new(w * S, w * S, (o.fix or clamp(sp * (o.len or 0.035) * 0.8, w, o.max or 9)) * S)
+	q.Color = Look.neon(o.col or HOT)
 	table.insert(self.Sp, { p = p, v = v, L = o.life or 0.6, t = 0, g = o.g or 16, len = 0, w = w, bounce = o.g ~= 0, part = q })
 end
 function Fx.shard(self: any, p: vector, v: vector, o: any)
@@ -174,7 +174,7 @@ end
 function Fx.starburst(self: any, p: vector, r: number, life: number, col: Color3)
 	local roll = rand(0, 6)
 	self:glow(self.stars, life, function(q: any, t: number)
-		q.Color = col
+		q.Color = Look.neon(col)
 		local z = r * (1 - 0.4 * t)
 		q.Size = Vector3.new(self.starSize.X * z, self.starSize.Y * z, 0.05)
 		q.CFrame = self.cam.Rotation * CFrame.Angles(0, 0, roll) + (p :: any) * S
@@ -183,7 +183,7 @@ end
 function Fx.ringOut(self: any, p: vector, r: number, life: number, col: Color3)
 	self:glow(self.rings, life, function(q: any, t: number)
 		local e = 1 - (1 - t) ^ 3
-		q.Color = col
+		q.Color = Look.neon(col)
 		q.Transparency = floor((1 - (1 - t) ^ 1.5) * 5) / 5
 		q.Size = Vector3.new(self.ringSize.X * (r * e + 0.1), 0.05, self.ringSize.Z * (r * e + 0.1))
 		q.CFrame = CFrame.new((p + vec(0, 0.12, 0)) * S :: any)
@@ -198,7 +198,7 @@ function Fx.flare(self: any, p: vector, r: number, life: number, col: Color3)
 	local side = vector.normalize(vector.cross(up, vec(0, 0, 1)))
 	local at = CFrame.fromMatrix((p + up * 0.05) * S :: any, side :: any, up :: any) * CFrame.Angles(0, rand(0, 6), 0)
 	self:glow(self.flares, life, function(q: any, t: number)
-		q.Color = col
+		q.Color = Look.neon(col)
 		q.Transparency = 0.45 + 0.5 * floor(t * 5) / 5
 		if t == 0 then
 			q.Size = Vector3.new(self.scorchSize.X * r, 0.05, self.scorchSize.Z * r)
@@ -312,7 +312,7 @@ function Fx.dust(self: any, p: vector, v: vector, k: number)
 	self:puff(p, v * 0.2, { r = 0.16 * k, grow = 3.4, life = rand(0.45, 0.8), rise = 1.1, col = DUST, drag = 2 })
 end
 function Fx.wound(self: any, p: vector, v: vector, k: number)
-	self:puff(p, v * 0.35, { r = 0.16 + 0.12 * k, grow = 3.4, life = rand(0.7, 1.2), heat = if k > 0.75 then 0.95 else 0, cool = 3, rise = 3.2, col = if k > 0.5 then SOOT else SMOKE, drag = 1.6 })
+	self:puff(p, vec(v.x * 0.6, 1.5, v.z * 0.6), { r = 0.06 + 0.05 * k, grow = 2.2, life = rand(0.45, 0.8), heat = if k > 0.75 then 0.95 else 0, cool = 3, rise = 4.5, col = if k > 0.5 then SOOT else SMOKE, drag = 1.6 })
 end
 function Fx.thrust(self: any, p: vector, d: vector, r: number, v: vector, dt: number, n: number)
 	local k = min(1, 3 / n)
@@ -483,7 +483,7 @@ function Fx.poof(self: any, p: vector)
 end
 function Fx.dome(self: any, p: vector, R: number, life: number, col: Color3)
 	self:glow(self.domes, life, function(q: any, t: number)
-		q.Color = col
+		q.Color = Look.neon(col)
 		q.Transparency = 0.72 + 0.27 * floor(t * 6) / 6
 		local r = (R * (1 - (1 - t) ^ 3) + 0.1) * 2 * S
 		q.Size = Vector3.new(r, r, r)
@@ -544,7 +544,7 @@ function Fx.rail(self: any, A: vector, B: vector)
 	local c = CFrame.lookAlong((A + B) * 0.5 * S :: any, d :: any)
 	for _, q in { { 0.09, WHITE, 0.16, 0 }, { 0.26, rgb(155, 123, 255), 0.32, 0.35 }, { 0.6, rgb(90, 60, 255), 0.5, 0.75 } } do
 		self:glow(self.beams, q[3], function(b: any, t: number)
-			b.Color = q[2]
+			b.Color = Look.neon(q[2])
 			b.Transparency = q[4] + (1 - q[4]) * floor(t * 6) / 6
 			local e = q[1] * 2 * (1 - t) ^ 1.4 * S
 			b.Size = Vector3.new(e, e, L * S)
@@ -844,11 +844,14 @@ function Fx.step(self: any, dt: number)
 			end
 			-- giving a part a new size is dear in Roblox, moving it is cheap: so it grows in small steps
 			local z = r * (1 - (if q.c == DUST then 0.35 else 0.85) * gone * gone)
+			-- nothing may fill the glass: what is close to the eye stays small, and what reaches it is gone
+			local away = mag(q.p - self.eye)
+			z = math.min(z, away * 0.36)
 			if math.abs(z - q.z) > q.z * 0.05 then
 				q.z = z
 				q.part.Size = self.size[q.part] * z
 			end
-			place(q.part, CFrame.new(q.p * S :: any))
+			place(q.part, if away < 2.4 then AWAY else CFrame.new(q.p * S :: any))
 		end
 	end
 	for i = #self.Sp, 1, -1 do

@@ -12,6 +12,7 @@ local L: any = Ui.L
 
 function Ui.screen(name: string, order: number, parent: any): (any, any)
 	local g = Instance.new("ScreenGui")
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- what is inside a panel is drawn over it
 	g.Name, g.IgnoreGuiInset, g.ResetOnSpawn, g.DisplayOrder, g.Parent = name, true, false, order, parent
 	local s = Instance.new("UIScale")
 	s.Parent = g

@@ -26,11 +26,19 @@ local function serve(key: string)
 end
 serve("range")
 
-type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number }
+type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number, ready: boolean? }
 local seats: { [Player]: Seat } = {}
 local order: { Player } = {}
 local out: { any } = {}
 local G: any
+-- to everybody whose game is up and listening
+local function tell(...: any)
+	for p, s in seats do
+		if s.ready then
+			Say:FireClient(p, ...)
+		end
+	end
+end
 local function captain(): Player?
 	for _, p in order do
 		if seats[p] and seats[p].f then
@@ -51,7 +59,7 @@ G = Rules.new({
 			if m.nx then
 				serve(m.nx)
 			end
-			Say:FireAllClients("m", m)
+			tell("m", m)
 		elseif k == "h" then
 			-- a bot hit somebody: only that player needs to hear it
 			for _, h in (...) :: any do
@@ -224,6 +232,7 @@ Say.OnServerEvent:Connect(function(p: Player, k: any, a: any, b: any)
 	if k == "E" then
 		news(p, s, a)
 	elseif k == "hello" then
+		s.ready = true
 		Say:FireClient(p, "garage", Garage.list(p, Rules.ORDER))
 		G:tell(true)
 	elseif k == "enter" and type(a) == "string" then
@@ -302,7 +311,7 @@ Run.Heartbeat:Connect(function(dt: number)
 		end
 	end
 	if #out > 0 then
-		Say:FireAllClients("E", out)
+		tell("E", out)
 		out = {}
 	end
 	move += dt
@@ -322,6 +331,11 @@ Run.Heartbeat:Connect(function(dt: number)
 		for _, j in G.javs do
 			table.insert(jav, { j.f.id, j.p, j.d })
 		end
-		Move:FireAllClients(Wire.pack(L), jav)
+		local b = Wire.pack(L)
+		for p, s in seats do
+			if s.ready then
+				Move:FireClient(p, b, jav)
+			end
+		end
 	end
 end)

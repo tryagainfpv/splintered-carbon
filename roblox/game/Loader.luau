@@ -31,6 +31,34 @@ local function freeze(o: any, what: string): any
 end
 local OPTIONS = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise }
 
+-- Making a mesh takes Roblox a few frames, most of it waiting. Several are made side by side, and this returns when all are done
+function Loader.all(list: { any }, make: (any) -> (), progress: ((number) -> ())?)
+	local at, open, done, wrong = 0, 0, 0, nil :: any
+	for _ = 1, 5 do
+		open += 1
+		task.spawn(function()
+			while at < #list and not wrong do
+				at += 1
+				local ok, e = pcall(make, list[at])
+				if not ok then
+					wrong = wrong or e
+				end
+				done += 1
+				if progress then
+					progress(done / #list)
+				end
+			end
+			open -= 1
+		end)
+	end
+	while open > 0 do
+		task.wait()
+	end
+	if wrong then
+		error(wrong, 0)
+	end
+end
+
 local function flat(part: any)
 	part.Anchored = true
 	part.CanCollide = false
@@ -101,10 +129,15 @@ function Loader.open(folder: any): any
 			names[it.name] = it
 		end
 	end
+	local drawing: { [string]: boolean } = {}
 	local function picture(name: string): any
+		while drawing[name] do
+			task.wait()
+		end
 		if textures[name] then
 			return textures[name]
 		end
+		drawing[name] = true
 		local it = names[name]
 		local raw = read(it)
 		-- 256 colours, then one byte for each dot
@@ -148,16 +181,20 @@ function Loader.open(folder: any): any
 			w, h, px = W, H, small
 			breathe()
 		end
+		drawing[name] = nil
 		breathe()
 		return textures[name]
 	end
 	local kept: { [any]: any } = {}
+	local stock = false
 	local function place(it: any, content: any): any
 		local part: any = AssetService:CreateMeshPartAsync(content, OPTIONS)
 		flat(part)
 		part.Name = it.name
 		if it.rgb then
-			part.Color = Color3.fromRGB(it.rgb[1], it.rgb[2], it.rgb[3])
+			local c = Color3.fromRGB(it.rgb[1], it.rgb[2], it.rgb[3])
+			local shines = it.group == "lamp" or it.name == "glow" or string.sub(it.name, -4) == "_lit"
+			part.Color = if shines then Look.neon(c) else c
 		end
 		if it.tex then
 			part.TextureContent = picture(it.tex)
@@ -166,8 +203,9 @@ function Loader.open(folder: any): any
 	end
 	local function build(it: any): Made
 		if kept[it] then
+			-- one that is in stock is there at once: nothing here may wait, because fights call it
 			local m = table.clone(kept[it])
-			m.part = place(it, m.content)
+			m.part = Loader.copy(m)
 			return m
 		end
 		local raw, k = read(it), S / it.scale
@@ -233,10 +271,45 @@ function Loader.open(folder: any): any
 		last = os.clock() - 1
 		breathe()
 		local out: Made = { content = content, name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it, ids = ids, keys = keys }
-		kept[it] = out
+		if stock then
+			local first = table.clone(out)
+			first.part = part:Clone()
+			kept[it] = first
+		end
 		return out
 	end
-	Loader.build = build
+	-- makes every piece now, so that anything can be put on the field later without a wait
+	local function fill(progress: (number) -> ())
+		stock = true
+		local list = {}
+		for _, it in Meta.items do
+			if it.kind ~= "tex" and not kept[it] then
+				table.insert(list, it)
+			end
+		end
+		Loader.all(list, function(it)
+			build(it).part:Destroy()
+		end, progress)
+	end
+	-- a flat sheet with a picture on it, w studs across, lying on the ground
+	local function sheet(name: string, w: number): any
+		local m = slot(function()
+			return AssetService:CreateEditableMesh()
+		end, 60)
+		local V, U = {}, {}
+		for i, q in { { 1, 1 }, { 1, -1 }, { -1, -1 }, { -1, 1 } } do
+			V[i] = m:AddVertex(Vector3.new(q[1] * w / 2, 0, q[2] * w / 2))
+			U[i] = m:AddUV(Vector2.new((1 - q[1]) / 2, (1 - q[2]) / 2))
+		end
+		for _, t in { { 1, 2, 3 }, { 1, 3, 4 } } do
+			m:SetFaceUVs(m:AddTriangle(V[t[1]], V[t[2]], V[t[3]]), { U[t[1]], U[t[2]], U[t[3]] })
+		end
+		local part: any = AssetService:CreateMeshPartAsync(freeze(m, "a sheet"), OPTIONS)
+		flat(part)
+		part.DoubleSided = true
+		part.TextureContent = picture(name)
+		return part
+	end
 
 	-- one piece of a car: every face in it looks nearly the same way, so the light on it is one tint
 	local tints: { [any]: any } = {}
@@ -262,7 +335,7 @@ function Loader.open(folder: any): any
 		end
 		return t.c
 	end
-	return { meta = Meta, build = build, tint = tint, breathe = breathe, picture = picture }
+	return { meta = Meta, build = build, tint = tint, breathe = breathe, picture = picture, fill = fill, sheet = sheet }
 end
 Loader.slice = 0.02
 

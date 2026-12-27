@@ -32,17 +32,13 @@ function Stage.build(key: string, progress: ((number, string) -> ())?): any
 		local meta = pack.meta
 		local T: any = { key = key, meta = meta, folder = Instance.new("Folder"), sky = {} }
 		T.folder.Name = key
-		local n = 0
+		local list = {}
 		for _, it in meta.items do
 			if it.kind ~= "tex" then
-				n += 1
+				table.insert(list, it)
 			end
 		end
-		local i = 0
-		for _, it in meta.items do
-			if it.kind == "tex" then
-				continue
-			end
+		Loader.all(list, function(it)
 			local m = pack.build(it)
 			local part = m.part
 			if it.group == "sky" then
@@ -84,12 +80,12 @@ function Stage.build(key: string, progress: ((number, string) -> ())?): any
 				end
 				part.Parent = T.folder
 			end
-			i += 1
+		end, function(k)
 			if progress then
-				progress(0.04 + 0.94 * i / n, "Building " .. (Arena.Maps[key].name or "the range"))
+				progress(0.04 + 0.94 * k, "Building " .. (Arena.Maps[key].name or "the range"))
 			end
-		end
-		T.chart = if key ~= "range" then pack.picture("chart") else nil
+		end)
+		T.chart = if key ~= "range" then pack.sheet("chart", 28) else nil
 		return T
 	end)
 	Stage.busy = nil
@@ -277,7 +273,7 @@ function Stage.life(fx: any, dt: number, t: number, eye: vector)
 				if random() < dt * 6 * s then
 					fx:puff(p + v(rand(-0.9, 0.9) * s, 0, rand(-0.9, 0.9) * s), vector.zero, { r = 0.3 * s, grow = 2.2, life = rand(0.6, 1), heat = 1.15, cool = 2.2, rise = 3.4, col = SOOT })
 				end
-				if random() < dt * 2.4 * s then
+				if random() < dt * 3.8 * s then
 					fx:puff(p + v(rand(-0.5, 0.5), 1.6, rand(-0.5, 0.5)), v(1.4, 1.5, 0.5), { r = 0.8 * s, grow = 4, life = rand(3, 4.4), rise = 3.6, col = SOOT })
 				end
 				if far < 70 and random() < dt * 2.5 then

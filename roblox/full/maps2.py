@@ -9,7 +9,7 @@ def quads(H,x0,z0,step,n):
     return h
 if rng:
     for t,(cx,cz) in enumerate(I['tiles']):
-        P.tex(f'floor{t}',O+f'floor{t}.rgba',1024,1024);q=[(cx-32,0,cz-32),(cx-32,0,cz+32),(cx+32,0,cz+32),(cx+32,0,cz-32)];u=[(0,0),(0,1),(1,1),(1,0)];P.mesh(np.array([[q[0],q[1],q[2]],[q[0],q[2],q[3]]],float),np.array([[u[0],u[1],u[2]],[u[0],u[2],u[3]]]),'uv',group='map',name=f'floor{t}',tex=f'floor{t}')
+        fl=np.fromfile(O+f'floor{t}.rgba',np.uint8).reshape(-1,4);fl[fl[:,:3].max(1)<14,:3]=(104,64,70);fl.tofile('/tmp/fl.rgba');P.tex(f'floor{t}','/tmp/fl.rgba',1024,1024);q=[(cx-32,0,cz-32),(cx-32,0,cz+32),(cx+32,0,cz+32),(cx+32,0,cz-32)];u=[(0,0),(0,1),(1,1),(1,0)];P.mesh(np.array([[q[0],q[1],q[2]],[q[0],q[2],q[3]]],float),np.array([[u[0],u[1],u[2]],[u[0],u[2],u[3]]]),'uv',group='map',name=f'floor{t}',tex=f'floor{t}')
 else:
     H=np.fromfile(O+'height.f32','<f4').reshape(641,641);E=np.fromfile(O+'edge2.f32','<f4').reshape(641,641)
     for t,(cx,cz) in enumerate(I['tiles']):
@@ -139,6 +139,9 @@ for i in range(n_):
         q=[pt3(i,j),pt3(i+1,j),pt3(i+1,j+1),pt3(i,j+1)]
         for t in((0,1,2),(0,2,3)):T.append([q[y] for y in t])
 T=np.array(T);n=nrm(T);flip=(n*T.mean(1)).sum(1)>0;T[flip]=T[flip][:,::-1];P.mesh(T,np.repeat(sk[None].astype(int),len(T),0),'col',20000,group='sky',name='under')
+if rng:
+    # ground all round the range, for whoever flies over the wall
+    q=[(420+280*math.cos(k/48*2*math.pi),-.25,280*math.sin(k/48*2*math.pi)) for k in range(48)];T=np.array([[(420,-.25,0),q[(k+1)%48],q[k]] for k in range(48)],float);P.mesh(T,np.tile([[104,64,70]],(len(T),1)),'col',200,group='map',name='plain')
 # the little map in the corner
 if not rng:
     from PIL import ImageDraw

@@ -26,7 +26,7 @@ CFrame.new = function(x, y, z) return cf(if type(x) == "vector" then x else Vect
 CFrame.Angles = function(a, b, c) return rx(a) * ry(b) * rz(c) end
 CFrame.fromMatrix = function(p, x, y, z) z = z or vector.cross(x, y) for _, q in { x, y, z } do assert(math.abs(vector.magnitude(q) - 1) < 0.02, "fromMatrix: not unit") end assert(vector.dot(vector.cross(x, y), z) > 0.95, "fromMatrix: left-handed or skewed") return cf(p, x, y, z) end
 local function look(p, d) d = vector.normalize(d) local z = -d local x = vector.cross(Vector3.new(0, 1, 0), z) if vector.magnitude(x) < 1e-4 then x = I3[1] end x = vector.normalize(x) return cf(p, x, vector.cross(z, x), z) end
-CFrame.lookAt = function(a, b) return look(a, b - a) end
+CFrame.lookAt = function(a, b, up) return CFrame.lookAlong(a, b - a, up) end
 CFrame.fromEulerAnglesYXZ = function(x, y, z) return CFrame.Angles(0, y, 0) * CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z) end
 CFrame.lookAlong = function(a, d, up) return if up then (function() d = vector.normalize(d) local z = -d local x = vector.normalize(vector.cross(up, z)) return cf(a, x, vector.cross(z, x), z) end)() else look(a, d) end
 CFrame.fromAxisAngle = function(ax, a) local c, s = math.cos(a), math.sin(a) local function t(v) return v * c + vector.cross(ax, v) * s + ax * (vector.dot(ax, v) * (1 - c)) end return cf(Vector3.zero, t(I3[1]), t(I3[2]), t(I3[3])) end
@@ -40,8 +40,8 @@ local Content = { fromObject = function(o) return { Object = o, SourceType = Enu
 local BASE = { "Name", "Parent" }
 local PART = { "Shape", "DoubleSided", "Anchored", "CanCollide", "CanQuery", "CanTouch", "CastShadow", "Material", "Color", "Transparency", "Size", "CFrame" }
 local GUI = { "Rotation", "Active", "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "ZIndex" }
-local CLASS = { UICorner = { "CornerRadius" }, UIStroke = { "Color", "Thickness" }, UIScale = { "Scale" }, ParticleEmitter = { "Texture", "Rate", "Lifetime", "Speed", "EmissionDirection", "SpreadAngle", "Size", "Transparency", "LightInfluence", "LightEmission", "Color" }, Sound = { "SoundId", "Looped", "Volume", "PlaybackSpeed" }, ImageLabel = { "ImageContent" }, CanvasGroup = {}, TextButton = { "FontFace", "TextSize", "TextColor3", "Text", "AutoButtonColor", "Selectable", "Active", "TextWrapped", "TextTransparency", "Activated" }, Part = PART, WedgePart = PART, MeshPart = { "TextureContent", "MeshContent" }, Folder = {}, PointLight = { "Range", "Brightness", "Color", "Shadows" }, BloomEffect = { "Intensity", "Size", "Threshold" }, ColorCorrectionEffect = { "Brightness", "TintColor", "Saturation", "Contrast" }, ColorGradingEffect = { "TonemapperPreset" }, ScreenGui = { "IgnoreGuiInset", "ResetOnSpawn", "DisplayOrder" }, Frame = GUI, TextLabel = { "FontFace", "TextSize", "TextColor3", "TextXAlignment", "Text", "TextStrokeColor3", "TextStrokeTransparency", "TextWrapped", "TextYAlignment", "RichText" }, Camera = { "CameraType", "CFrame", "FieldOfView", "ViewportSize" }, Lighting = { "Ambient", "OutdoorAmbient", "Brightness", "GlobalShadows", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation", "FogEnd" } }
-for _, k in PART do table.insert(CLASS.MeshPart, k) end for _, k in GUI do for _, c in { "TextLabel", "ImageLabel", "CanvasGroup", "TextButton" } do table.insert(CLASS[c], k) end end CLASS.TextLabel[#CLASS.TextLabel + 1] = "TextTransparency"
+local CLASS = { ViewportFrame = { "Ambient", "LightColor", "CurrentCamera" },  UICorner = { "CornerRadius" }, UIStroke = { "Color", "Thickness" }, UIScale = { "Scale" }, ParticleEmitter = { "Texture", "Rate", "Lifetime", "Speed", "EmissionDirection", "SpreadAngle", "Size", "Transparency", "LightInfluence", "LightEmission", "Color" }, Sound = { "SoundId", "Looped", "Volume", "PlaybackSpeed" }, ImageLabel = { "ImageContent" }, CanvasGroup = {}, TextButton = { "FontFace", "TextSize", "TextColor3", "Text", "AutoButtonColor", "Selectable", "Active", "TextWrapped", "TextTransparency", "Activated" }, Part = PART, WedgePart = PART, MeshPart = { "TextureContent", "MeshContent" }, Folder = {}, PointLight = { "Range", "Brightness", "Color", "Shadows" }, BloomEffect = { "Intensity", "Size", "Threshold" }, ColorCorrectionEffect = { "Brightness", "TintColor", "Saturation", "Contrast" }, ColorGradingEffect = { "TonemapperPreset" }, ScreenGui = { "ZIndexBehavior", "IgnoreGuiInset", "ResetOnSpawn", "DisplayOrder" }, Frame = GUI, TextLabel = { "FontFace", "TextSize", "TextColor3", "TextXAlignment", "Text", "TextStrokeColor3", "TextStrokeTransparency", "TextWrapped", "TextYAlignment", "RichText" }, Camera = { "CameraType", "CFrame", "FieldOfView", "ViewportSize" }, Lighting = { "Ambient", "OutdoorAmbient", "Brightness", "GlobalShadows", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation", "FogEnd" } }
+for _, k in PART do table.insert(CLASS.MeshPart, k) end for _, k in GUI do for _, c in { "TextLabel", "ImageLabel", "CanvasGroup", "TextButton", "ViewportFrame" } do table.insert(CLASS[c], k) end end CLASS.TextLabel[#CLASS.TextLabel + 1] = "TextTransparency"
 local M = {}
 local function make(cls)
 	assert(CLASS[cls], "no class " .. tostring(cls)) local ok = {} for _, k in CLASS[cls] do ok[k] = true end for _, k in BASE do ok[k] = true end
@@ -59,6 +59,8 @@ function M:WorldToViewportPoint(p) local c = INST[self].CFrame local v = p - c.P
 local Instance = { new = make }
 -- meshes and pictures
 -- like a Play Solo client: only so many editable things alive at once
+local INFRAME = false
+local function mayWait(n) if INFRAME then error('would wait inside a frame: ' .. n, 0) end end
 local STEP, LASTTEX
 local ALIVE, PIX, MOSTM, MOSTP = 0, 0, MAXM or 8, MAXP or 16 * 1048576
 local EM = {} EM.__index = EM
@@ -71,11 +73,11 @@ function EM:AddTriangle(a, b, c) count.calls += 1 assert(self.v[a] and self.v[b]
 function EM:SetFaceUVs(f, q) assert(#q == 3 and self.u[q[1]] and self.u[q[2]] and self.u[q[3]]) self.t[f].uv = q end
 function EM:SetFaceColors(f, q) assert(#q == 3 and self.c[q[1]]) self.t[f].col = q[1] end
 local Asset = {}
-function Asset:CreateEditableMesh() if ALIVE >= MOSTM then return nil end ALIVE += 1 PEAK = math.max(PEAK or 0, ALIVE) local m = setmetatable({ v = {}, u = {}, c = {}, t = {} }, EM) table.insert(MESHES, m) m.id = #MESHES return m end
-function Asset:CreateDataModelContentAsync(c) assert(not c.Object.dead) return Enum.CreateContentResult.Success, { SourceType = Enum.ContentSourceType.Opaque, was = c.Object } end
-function Asset:CreateMeshPartAsync(c, o) if c.Object then assert(not c.Object.dead) end local m = c.Object or c.was local lo, hi = m.v[1], m.v[1] for _, v in m.v do lo = vector.min(lo, v) hi = vector.max(hi, v) end local p = make("MeshPart") p.Size = hi - lo m.size = hi - lo m.mid = (lo + hi) * 0.5 assert(vector.magnitude(m.mid) < 0.03 * math.max(1, vector.magnitude(m.size) * 0.01), "mesh not centred " .. tostring(m.mid)) INST[p].item = m INST[p].MeshContent = c return p end
+function Asset:CreateEditableMesh() mayWait('CreateEditableMesh') if ALIVE >= MOSTM then return nil end ALIVE += 1 PEAK = math.max(PEAK or 0, ALIVE) local m = setmetatable({ v = {}, u = {}, c = {}, t = {} }, EM) table.insert(MESHES, m) m.id = #MESHES return m end
+function Asset:CreateDataModelContentAsync(c) mayWait('CreateDataModelContentAsync') assert(not c.Object.dead) return Enum.CreateContentResult.Success, { SourceType = Enum.ContentSourceType.Opaque, was = c.Object } end
+function Asset:CreateMeshPartAsync(c, o) mayWait('CreateMeshPartAsync') if c.Object then assert(not c.Object.dead) end local m = c.Object or c.was local lo, hi = m.v[1], m.v[1] for _, v in m.v do lo = vector.min(lo, v) hi = vector.max(hi, v) end local p = make("MeshPart") p.Size = hi - lo m.size = hi - lo m.mid = (lo + hi) * 0.5 assert(vector.magnitude(m.mid) < 0.03 * math.max(1, vector.magnitude(m.size) * 0.01), "mesh not centred " .. tostring(m.mid)) INST[p].item = m INST[p].MeshContent = c return p end
 local IMG = 0
-function Asset:CreateEditableImage(o) local by = o.Size.X * o.Size.Y * 4 if PIX + by > MOSTP then return nil end PIX += by return { id = LASTTEX, size = o.Size, Destroy = function(s) PIX -= by IMG += 1 end, WritePixelsBuffer = function(s, p, z, b) assert(buffer.len(b) == z.X * z.Y * 4) end } end
+function Asset:CreateEditableImage(o) mayWait('CreateEditableImage') local by = o.Size.X * o.Size.Y * 4 if PIX + by > MOSTP then return nil end PIX += by return { id = LASTTEX, size = o.Size, Destroy = function(s) PIX -= by IMG += 1 end, WritePixelsBuffer = function(s, p, z, b) assert(buffer.len(b) == z.X * z.Y * 4) end } end
 local Enc = {}
 function Enc:Base64Decode(b) local n = buffer.tostring(b) local R = RAW[n] assert(R, "no pack " .. n) local o = buffer.create(R.len) R.name = n PACKS = PACKS or {} if not R.id then table.insert(PACKS, R) R.id = #PACKS end for i, off in R.off do buffer.writeu32(o, off, R.id * 65536 + i) end return o end
 local B64 = {} for i = 1, 64 do B64[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1 end
@@ -88,6 +90,7 @@ local Light = make("Lighting") local Work = make("Folder") INST[Work].cam = make
 cam.ViewportSize = shot cam.FieldOfView = 70
 local BIG = 0
 local workspace = { CurrentCamera = cam, kids = Work.kids, BulkMoveTo = function(_, p, c, m) assert(#p == #c) BIG = #p for i, q in p do q.CFrame = c[i] end end }
+local ATT, ATTF = {}, {} function workspace:SetAttribute(k, v) if ATT[k] ~= v then ATT[k] = v if ATTF[k] then ATTF[k]() end end end function workspace:GetAttribute(k) return ATT[k] end function workspace:GetAttributeChangedSignal(k) return { Connect = function(_, f) ATTF[k] = f end } end
 local pg = make("Folder")
 local typeof = function(v) local t = typeof(v) return if t == "vector" then "Vector3" else t end
 local realos = os
@@ -95,7 +98,7 @@ local os = { clock = function() return NOW end }
 
 local SAY_PUMP = function() end
 local later = {}
-local task = { wait = function() SAY_PUMP() return 0 end, delay = function(t, f) table.insert(later, { t, f }) end, spawn = function(f, ...) f(...) end }
+local task = { wait = function() mayWait('task.wait') SAY_PUMP() return 0 end, delay = function(t, f) table.insert(later, { t, f }) end, spawn = function(f, ...) local w = INFRAME INFRAME = false f(...) INFRAME = w end }
 local warn = function(...) print("WARN", ...) end
 -- remotes: what is said on one side is heard on the other a moment later
 local function copy(v) if type(v) == "table" then local o = {} for k, x in v do assert(type(k) == "number" or type(k) == "string") o[k] = copy(x) end return o end assert(type(v) ~= "function" and type(v) ~= "userdata", "cannot be sent") return v end
@@ -119,7 +122,7 @@ local function side(server, me)
 	local function require(n) local p = n.path if mods[p] == nil then assert(MOD[p], "no module " .. tostring(p)) mods[p] = MOD[p](node(p)) end return mods[p] end
 	local sig = function() return { Connect = function(_, f) end } end
 	local P = { LocalPlayer = me, PlayerAdded = { Connect = function(_, f) table.insert(JOIN, f) end }, PlayerRemoving = { Connect = function(_, f) table.insert(QUIT, f) end }, CharacterAutoLoads = true } function P:GetPlayers() return table.clone(HERE) end
-	local R = { Heartbeat = { Connect = function(_, f) table.insert(BEAT, f) end } } function R:BindToRenderStep(n, p, f) STEPS[me] = f end
+	local R = { Heartbeat = { Connect = function(_, f) table.insert(BEAT, f) end } } function R:IsStudio() return true end function R:BindToRenderStep(n, p, f) STEPS[me] = f end
 	local MK = { PromptGamePassPurchaseFinished = sig() } function MK:UserOwnsGamePassAsync() return false end
 	local game = {}
 	function game:GetService(n) return ({ Players = P, RunService = R, UserInputService = UIS, Lighting = Light, StarterGui = { SetCoreGuiEnabled = function() end }, ReplicatedStorage = { WaitForChild = function() return node("") end }, ServerStorage = { WaitForChild = function() return node("Arenas") end }, AssetService = Asset, EncodingService = Enc, MarketplaceService = MK, GuiService = {}, Stats = { RenderCPUFrameTime = 0.004, RenderGPUFrameTime = 0.006, SceneDrawcallCount = 300, SceneTriangleCount = 200000 } })[n] or error("service " .. n) end

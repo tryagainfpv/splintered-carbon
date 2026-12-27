@@ -7,8 +7,8 @@ local function tick(n, each)
 		NOW += 1 / 60
 		if each then each(i) end
 		serve(1 / 60)
-		on(cn, cr, cg, function() SAY.down_(PL) MOVE.down_(PL) local t = realos.clock() if STEPS[PL] then STEPS[PL](1 / 60) end COST += realos.clock() - t FRAMES += 1 end)
-		if STEPS[PL2] then local k = keys keys = {} on(dn, dr, dg, function() SAY.down_(PL2) MOVE.down_(PL2) STEPS[PL2](1 / 60) end) keys = k end
+		on(cn, cr, cg, function() SAY.down_(PL) MOVE.down_(PL) local t = realos.clock() if STEPS[PL] then INFRAME = true STEPS[PL](1 / 60) INFRAME = false end COST += realos.clock() - t FRAMES += 1 end)
+		if STEPS[PL2] then local k = keys keys = {} on(dn, dr, dg, function() SAY.down_(PL2) MOVE.down_(PL2) INFRAME = true STEPS[PL2](1 / 60) INFRAME = false end) keys = k end
 	end
 end
 on(sn, sr, sg, SERVER)

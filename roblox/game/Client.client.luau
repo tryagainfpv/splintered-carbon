@@ -45,7 +45,9 @@ pcall(function()
 end)
 local cam: any = workspace.CurrentCamera
 local function fit()
-	scale.Scale = max(0.4, cam.ViewportSize.Y / 720)
+	-- in a small window things shrink less than the window does, so that they can still be read
+	local h = cam.ViewportSize.Y
+	scale.Scale = max(0.4, h / 720, min(0.78, h / 640))
 end
 fit()
 cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -83,8 +85,11 @@ local function main()
 	progress(0.02, "Unpacking the cars")
 	local pack = Loader.open(SC:WaitForChild("Cars"))
 	Look.setDirs(pack.meta.dirs)
+	pack.fill(function(k)
+		progress(0.04 + 0.9 * k, "Building the cars and weapons")
+	end)
+	progress(0.96, "Mixing the explosives")
 	View.setup(pack, world)
-	progress(0.06, "Mixing the explosives")
 	local fx = Fx.new(world, pack)
 	local snd = Snd.new(world)
 	Stage.setup(SC:WaitForChild("Arenas"), world)
@@ -119,7 +124,7 @@ local function main()
 		Stage.show(key, fx)
 		if key ~= "range" then
 			local T = Stage.now
-			hud.chart.ImageContent = T.chart
+			hud:map(T.chart)
 		end
 		building = false
 		cover.Visible = false
@@ -266,7 +271,7 @@ local function main()
 	-- ---------------------------------------------------------------- menus
 	local GO = Enum.KeyCode
 	local function panel(w: number, h: number): any
-		local p = Ui.box(gui, U(0, 48, 0.5, 0), O(w, h), 0, 0.5, Ui.INK, 0.12)
+		local p = Ui.box(gui, U(0, 48, 0.5, 34), O(w, h), 0, 0.5, Ui.INK, 0.12)
 		p.Visible, p.ZIndex = false, 10
 		return p
 	end
@@ -309,20 +314,20 @@ local function main()
 	end)
 
 	-- setting up: the car, and, for whoever starts the fight, the arena
-	local setup = panel(620, 640)
+	local setup = panel(620, 548)
 	menus.setup = setup
 	local cars: any, arenas: any, modes: any, levels: any = {}, {}, {}, {}
 	Ui.text(setup, "Pick your car", O(22, 10), O(300, 30), 0, 0, 22, Ui.DIM)
-	local cn = Ui.text(setup, "", O(22, 162), O(400, 40), 0, 0, 34)
-	local cd = Ui.text(setup, "", O(22, 200), O(576, 22), 0, 0, 17, Ui.DIM)
-	local cl = Ui.para(setup, "", O(22, 224), O(576, 24), 18, Ui.BONE)
-	local cs = Ui.para(setup, "", O(22, 250), O(576, 44), 17, Ui.ACID)
+	local cn = Ui.text(setup, "", O(22, 142), O(400, 40), 0, 0, 34)
+	local cd = Ui.text(setup, "", O(22, 180), O(576, 22), 0, 0, 17, Ui.DIM)
+	local cl = Ui.para(setup, "", O(22, 202), O(576, 24), 18, Ui.BONE)
+	local cs = Ui.para(setup, "", O(22, 226), O(576, 40), 17, Ui.ACID)
 	local bars = {}
 	for i, n in { "Speed", "Health", "Weight" } do
-		Ui.text(setup, n, O(22 + (i - 1) * 196, 298), O(60, 20), 0, 0, 16, Ui.DIM)
-		bars[i] = Ui.bar(setup, O(82 + (i - 1) * 196, 305), O(118, 8), Ui.CYAN)
+		Ui.text(setup, n, O(22 + (i - 1) * 196, 266), O(60, 20), 0, 0, 16, Ui.DIM)
+		bars[i] = Ui.bar(setup, O(82 + (i - 1) * 196, 273), O(118, 8), Ui.CYAN)
 	end
-	local rule = Ui.text(setup, "", O(22, 322), O(576, 24), 0, 0, 17, Ui.DIM)
+	local rule = Ui.text(setup, "", O(22, 288), O(576, 24), 0, 0, 17, Ui.DIM)
 	local startB: any
 	local function isCaptain(): boolean
 		return captain == 0 or captain == player.UserId
@@ -345,7 +350,7 @@ local function main()
 	end
 	for i, k in Rules.ORDER do
 		local col, row = (i - 1) % 5, (i - 1) // 5
-		cars[k] = Ui.button(setup, Specs[k].name, O(22 + col * 117, 44 + row * 56), O(111, 50), 17, function()
+		cars[k] = Ui.button(setup, Specs[k].name, O(22 + col * 117, 44 + row * 49), O(111, 44), 17, function()
 			pickCar(k)
 		end)
 		cars[k].TextWrapped = true
@@ -353,7 +358,7 @@ local function main()
 	local function choices(p: any, y: number, x: number): ()
 		for i = 0, #Arena.KEYS do
 			local col, row = i % 4, i // 4
-			local b = Ui.button(p, if i == 0 then "Take turns" else Arena.Maps[Arena.KEYS[i]].name, O(x + col * 146, y + row * 38), O(140, 33), 16, function()
+			local b = Ui.button(p, if i == 0 then "Take turns" else Arena.Maps[Arena.KEYS[i]].name, O(x + col * 146, y + row * 35), O(140, 31), 16, function()
 				save.at = i
 				send()
 				refresh()
@@ -361,7 +366,7 @@ local function main()
 			table.insert(arenas, { b = b, v = i })
 		end
 		for i, n in { "Free for all", "Teams" } do
-			local b = Ui.button(p, n, O(x + (i - 1) * 146, y + 82), O(140, 33), 16, function()
+			local b = Ui.button(p, n, O(x + (i - 1) * 146, y + 75), O(140, 31), 16, function()
 				save.md = i - 1
 				send()
 				refresh()
@@ -369,7 +374,7 @@ local function main()
 			table.insert(modes, { b = b, v = i - 1 })
 		end
 		for i, l in Rules.LEVELS do
-			local b = Ui.button(p, l.name, O(x + (i - 1) * 146, y + 122), O(140, 33), 16, function()
+			local b = Ui.button(p, l.name, O(x + (i - 1) * 146, y + 113), O(140, 31), 16, function()
 				save.lv = i
 				send()
 				refresh()
@@ -377,17 +382,17 @@ local function main()
 			table.insert(levels, { b = b, v = i })
 		end
 	end
-	choices(setup, 352, 22)
-	startB = Ui.button(setup, "Start", O(22, 552), O(430, 62), 32, function()
+	choices(setup, 316, 22)
+	startB = Ui.button(setup, "Start", O(22, 476), O(430, 56), 32, function()
 		enter()
 	end, true)
 	first(setup, startB)
-	Ui.button(setup, "Back", O(462, 552), O(136, 62), 22, function()
+	Ui.button(setup, "Back", O(462, 476), O(136, 56), 22, function()
 		go(if mode == "pause" then "options" else "front")
 	end)
 
 	-- controls and options, and the pause menu
-	local opt = panel(620, 660)
+	local opt = panel(620, 546)
 	menus.options = opt
 	local oh = Ui.text(opt, "Controls and options", O(22, 10), O(500, 40), 0, 0, 32)
 	local resumeB = Ui.button(opt, "Back", O(22, 58), O(186, 44), 22, function()
@@ -426,11 +431,11 @@ local function main()
 	local KEYS = { { "Drive", "W A S D", "RT, LT, left stick" }, { "Machine guns", "Left mouse or J", "A" }, { "Fire weapon", "Right mouse or K", "B" }, { "Change weapon", "Q and E, or the wheel", "Y, D-pad" }, { "Special attack", "F", "LB" }, { "Turbo", "Shift", "X" }, { "Handbrake", "Space", "RB" }, { "Look behind", "V", "R3, right stick" }, { "Camera", "C", "View" }, { "Scores", "Tab", "D-pad up" }, { "Set the car straight", "R", "" }, { "Pause", "M", "Menu" } }
 	for i, r in KEYS do
 		for j, s in r do
-			Ui.text(opt, s, O(({ 22, 220, 420 })[j], 160 + i * 34), O(200, 28), 0, 0, 18, if j == 1 then Ui.BONE else Ui.DIM)
+			Ui.text(opt, s, O(({ 22, 220, 420 })[j], 154 + i * 30), O(200, 28), 0, 0, 18, if j == 1 then Ui.BONE else Ui.DIM)
 		end
 	end
-	Ui.text(opt, "Keyboard", O(220, 162), O(200, 28), 0, 0, 16, Ui.RED)
-	Ui.text(opt, "Controller", O(420, 162), O(200, 28), 0, 0, 16, Ui.RED)
+	Ui.text(opt, "Keyboard", O(220, 156), O(200, 28), 0, 0, 16, Ui.RED)
+	Ui.text(opt, "Controller", O(420, 156), O(200, 28), 0, 0, 16, Ui.RED)
 
 	-- after the last lesson
 	local done = panel(430, 300)
@@ -510,6 +515,7 @@ local function main()
 	local function pause()
 		if mode == "play" then
 			mode = "pause"
+			hud.root.Visible = false
 			refresh()
 			go("options")
 		elseif mode == "pause" then
@@ -566,6 +572,7 @@ local function main()
 	end
 	function hooks.done()
 		mode = "pause"
+		hud.root.Visible = false
 		go("done")
 	end
 	lessons = function()
@@ -620,6 +627,7 @@ local function main()
 	-- ---------------------------------------------------------------- hands
 	local touch = { x = 0, y = 0 } :: any
 	local tap: any = {}
+	local tapped: any = {}
 	if Input.TouchEnabled and not Input.KeyboardEnabled then
 		dev = "touch"
 		local id: any, ox, oy = nil, 0, 0
@@ -685,6 +693,12 @@ local function main()
 		end
 		if mode ~= "play" or not G.me or used and i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.MouseButton2 then
 			return
+		end
+		-- a quick tap can begin and end between two frames. It counts all the same
+		if k == GO.K or k == GO.ButtonB or i.UserInputType == Enum.UserInputType.MouseButton2 then
+			tapped.fire = true
+		elseif k == GO.J or k == GO.ButtonA or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			tapped.gun = true
 		end
 		if k == GO.Q or k == GO.DPadLeft then
 			G:cycle(G.me, -1)
@@ -777,6 +791,8 @@ local function main()
 				end
 			end
 		end
+		gun, fire = gun or tapped.gun or false, fire or tapped.fire or false
+		tapped.gun, tapped.fire = nil, nil
 		g = max(g, rt)
 		if abs(lx) > 0.09 then
 			s, analog = -math.sign(lx) * ((abs(lx) - 0.09) / 0.91) ^ 1.4, true
@@ -946,6 +962,7 @@ local function main()
 
 	-- ---------------------------------------------------------------- go
 	local moved = 0
+	local lastError: any = nil
 	local function frame(real: number)
 		local began = os.clock()
 		if not building then
@@ -982,6 +999,7 @@ local function main()
 		end
 		local dt = min(real, 0.05)
 		time += dt
+		Input.MouseIconEnabled = mode ~= "play"
 		hands(dt)
 		if not (mode == "pause" and tutG) then
 			G:step(dt)
@@ -1027,7 +1045,7 @@ local function main()
 		dark *= exp(-2.6 * dt)
 		zap *= exp(-3 * dt)
 		local me = G.me
-		local low = if me and not me.dead and mode ~= "title" and me.hp / me.max < 0.3 then 0.28 + 0.12 * sin(time * 6) else 0
+		local low = if me and not me.dead and mode ~= "title" and me.hp / me.max < 0.3 then 0.15 + 0.07 * sin(time * 6) else 0
 		wash.Brightness = if mode == "title" then 0 else clamp(fx.flash, 0, 0.35)
 		wash.TintColor = Color3.new(1, 1, 1):Lerp(Color3.new(1, 0.42, 0.36), clamp(if mode == "title" then 0 else dark + low, 0, 0.7))
 		wash.Saturation = if me and me.emp > 0 and mode ~= "title" then -0.6 else -zap
@@ -1059,7 +1077,52 @@ local function main()
 	want = nil
 	pickCar(save.car)
 	go("front")
-	Run:BindToRenderStep("SplinteredCarbon", Enum.RenderPriority.Camera.Value + 1, frame)
+	-- Roblox starts a frame even while the last one is still waiting for something. Never two at once
+	local inside = false
+	Run:BindToRenderStep("SplinteredCarbon", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+		if inside then
+			return
+		end
+		inside = true
+		local ok, e = pcall(frame, dt)
+		inside = false
+		if not ok and e ~= lastError then
+			lastError = e
+			warn("Splintered Carbon: " .. tostring(e))
+		end
+	end)
+	-- In Studio only, for trying things out: 1 to 9 hand you a weapon, 0 fills your special, minus skips a lesson, equals brings you down to 60 health, a square bracket puts you behind the nearest car
+	if Run:IsStudio() then
+		local K: any = { [GO.One] = 1, [GO.Two] = 2, [GO.Three] = 3, [GO.Four] = 4, [GO.Five] = 5, [GO.Six] = 6, [GO.Seven] = 7, [GO.Eight] = 8, [GO.Nine] = 9 }
+		Input.InputBegan:Connect(function(i: InputObject, used: boolean)
+			local me, k = G.me, i.KeyCode
+			if used or not me or mode ~= "play" then
+				return
+			end
+			if K[k] then
+				local w = Rules.WK[K[k]]
+				me.am[w], me.sel = 9, w
+			elseif k == GO.Zero then
+				me.sp = 1
+			elseif k == GO.RightBracket then
+				local b, d = nil :: any, 1e9
+				for _, f in G:list() do
+					local D = mag(f.b.p - me.b.p)
+					if f ~= me and not f.dead and D < d then
+						b, d = f.b, D
+					end
+				end
+				if b then
+					me.b:place(b.p.x - b.f.x * 13, b.p.z - b.f.z * 13, b:yaw(), b.p.y + 0.5)
+					camS.snap = true
+				end
+			elseif k == GO.Equals then
+				me.hp = 60
+			elseif k == GO.Minus and tutG then
+				tutG.tut:go(tutG.tut.i + 1)
+			end
+		end)
+	end
 end
 
 local okay, failure = xpcall(main, function(e)

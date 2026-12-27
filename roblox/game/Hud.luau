@@ -23,20 +23,20 @@ function Hud.new(gui: any): any
 	local p = Ui.box(root, U(0, 26, 1, -24), O(330, 142), 0, 1, Ui.INK, 0.12)
 	self.hp = Ui.text(p, "", O(16, 4), O(130, 44), 0, 0, 42)
 	self.name = Ui.text(p, "", U(1, -16, 0, 6), O(180, 24), 1, 0, 20, Ui.BONE, Ui.R)
-	self.armor = Ui.text(p, "", U(1, -16, 0, 28), O(180, 20), 1, 0, 16, COL.armor, Ui.R)
+	self.armor = Ui.text(p, "", U(1, -16, 0, 28), O(180, 20), 1, 0, 18, COL.armor, Ui.R)
 	self.hpB = Ui.bar(p, O(16, 52), U(1, -32, 0, 13), Ui.RED)
 	self.arB = Ui.bar(p, O(16, 67), U(1, -32, 0, 5), COL.armor)
 	self.tbB = Ui.bar(p, O(16, 80), U(1, -32, 0, 8), Ui.CYAN)
 	self.spB = Ui.bar(p, O(16, 94), U(1, -32, 0, 8), Ui.ACID)
-	self.sp = Ui.text(p, "", O(16, 108), O(230, 26), 0, 0, 17, Ui.DIM)
-	self.mph = Ui.text(p, "", U(1, -16, 0, 108), O(120, 26), 1, 0, 17, Ui.BONE, Ui.R)
+	self.sp = Ui.text(p, "", O(16, 108), O(230, 26), 0, 0, 19, Ui.DIM)
+	self.mph = Ui.text(p, "", U(1, -16, 0, 108), O(120, 26), 1, 0, 19, Ui.BONE, Ui.R)
 	-- what is in its hands
 	local w = Ui.box(root, U(1, -26, 1, -24), O(310, 118), 1, 1, Ui.INK, 0.12)
 	self.wn = Ui.text(w, "", O(16, 6), O(220, 36), 0, 0, 27)
 	self.wc = Ui.text(w, "", U(1, -16, 0, 6), O(120, 36), 1, 0, 27, Ui.ACID, Ui.R)
-	self.wl = Ui.text(w, "", O(16, 44), U(1, -32, 0, 22), 0, 0, 15, Ui.DIM)
+	self.wl = Ui.text(w, "", O(16, 44), U(1, -32, 0, 22), 0, 0, 17, Ui.DIM)
 	self.wl.RichText = true
-	self.hl = Ui.text(w, "", O(16, 68), O(160, 20), 0, 0, 15, Ui.DIM)
+	self.hl = Ui.text(w, "", O(16, 68), O(160, 20), 0, 0, 17, Ui.DIM)
 	self.htB = Ui.bar(w, O(16, 94), U(1, -32, 0, 9), Color3.fromRGB(255, 177, 59))
 	-- the clock and the score
 	local c = Ui.box(root, U(0.5, 0, 0, 18), O(460, 44), 0.5, 0, Ui.INK, 0.12)
@@ -51,9 +51,13 @@ function Hud.new(gui: any): any
 	local e = Instance.new("UIStroke")
 	e.Color, e.Thickness, e.Parent = Ui.BONE, 2, r
 	self.radar = r
-	self.turn = Ui.box(r, U(0.5, 0, 0.56, 0), O(520, 520), 0.5, 0.5, Ui.INK, 1)
-	self.chart = Instance.new("ImageLabel")
-	self.chart.BackgroundTransparency, self.chart.AnchorPoint, self.chart.Size, self.chart.Parent = 1, Vector2.new(0.5, 0.5), O(260, 260), self.turn
+	-- the chart lies flat in a little scene of its own, looked down on by a camera that turns. (A picture that is turned is not cut off at the rim)
+	local v: any = Instance.new("ViewportFrame")
+	v.Size, v.BackgroundTransparency, v.Ambient, v.LightColor, v.Parent = UDim2.fromScale(1, 1), 1, Color3.new(1, 1, 1), Color3.new(0, 0, 0), r
+	local c2 = Instance.new("Camera")
+	c2.FieldOfView, c2.Parent = 20, v
+	v.CurrentCamera = c2
+	self.view, self.eye2 = v, c2
 	self.me = Ui.text(r, "▲", U(0.5, 0, 0.56, 0), O(20, 20), 0.5, 0.5, 20, Ui.BONE, Ui.M)
 	self.me.ZIndex = 5
 	-- words
@@ -61,7 +65,7 @@ function Hud.new(gui: any): any
 	self.small = Ui.text(root, "", U(0.5, 0, 0.27, 42), U(0.9, 0, 0, 28), 0.5, 0.5, 23, Ui.BONE, Ui.M)
 	self.note = Ui.text(root, "", U(0.5, 0, 0, 78), U(0.7, 0, 0, 30), 0.5, 0, 20, Ui.ACID, Ui.M)
 	self.warn = Ui.text(root, "", U(0.5, 0, 0.72, 0), U(0.8, 0, 0, 34), 0.5, 0.5, 26, Ui.RED, Ui.M)
-	self.feedBox = Ui.box(root, U(0, 26, 0, 18), O(380, 200), 0, 0, Ui.INK, 1)
+	self.feedBox = Ui.box(root, U(0, 26, 0, 96), O(380, 140), 0, 0, Ui.INK, 1)
 	-- the crosshair, the javelin's box and the arrows that say where a shot came from
 	self.cross = {}
 	for i, q in { { -18, 0, 12, 3 }, { 18, 0, 12, 3 }, { 0, -15, 3, 12 }, { 0, 15, 3, 12 } } do
@@ -85,9 +89,16 @@ function Hud.new(gui: any): any
 		self.rows[i] = L
 	end
 	-- how it runs. P shows it
-	self.meter = Ui.text(root, "", U(0, 26, 0, 230), O(420, 90), 0, 0, 14, Ui.DIM)
+	self.meter = Ui.text(root, "", U(0, 26, 0, 250), O(420, 90), 0, 0, 14, Ui.DIM)
 	self.meter.TextYAlignment, self.meter.Visible = Enum.TextYAlignment.Top, false
 	return self
+end
+function Hud.map(self: any, sheet: any)
+	if self.sheet then
+		self.sheet.Parent = nil
+	end
+	self.sheet = sheet
+	sheet.CFrame, sheet.Parent = CFrame.new(), self.view
 end
 function Hud.say(self: any, a: string, b: string?, t: number, red: boolean?)
 	self.big.Text, self.small.Text, self.msgT = a, b or "", t
@@ -102,14 +113,14 @@ function Hud.feed(self: any, a: any, t: any, k: string, fin: any)
 		return '<font color="#' .. c .. '">' .. string.gsub(string.gsub(f.name, "&", "&amp;"), "<", "&lt;") .. "</font>"
 	end
 	local w = ' <font color="#FF6A4A">' .. (if fin then "knocked out" else WN[k] or "wrecked") .. "</font> "
-	local e = Ui.text(self.feedBox, if a and a ~= t then name(a) .. w .. name(t) else name(t) .. w, O(0, 0), O(380, 24), 0, 0, 18)
+	local e = Ui.text(self.feedBox, if a and a ~= t then name(a) .. w .. name(t) else name(t) .. w, O(0, 0), O(380, 26), 0, 0, 21)
 	e.RichText = true
 	table.insert(self.kills, 1, { e = e, t = 5.2 })
 	if #self.kills > 5 then
 		table.remove(self.kills).e:Destroy()
 	end
 	for i, q in self.kills do
-		q.e.Position = O(0, (i - 1) * 25)
+		q.e.Position = O(0, (i - 1) * 27)
 	end
 end
 function Hud.arrow(self: any, a: number)
@@ -252,8 +263,9 @@ function Hud.step(self: any, dt: number, x: any)
 		self.radar.Visible = not G.tut
 		if not G.tut then
 			local K, a = 0.93, x.yaw
-			self.turn.Rotation = math.deg(a)
-			self.chart.Position = U(0.5, b.p.x * K, 0.5, b.p.z * K)
+			-- a stud here is ten metres. You stand a little below the middle
+			local from = Vector3.new((b.p.x + sin(a) * 11.5) / 10, 178 / K / 20 / math.tan(math.rad(10)), (b.p.z + cos(a) * 11.5) / 10)
+			self.eye2.CFrame = CFrame.lookAt(from, from - Vector3.new(0, 1, 0), Vector3.new(sin(a), 0, cos(a)))
 			self.me.Rotation = math.deg(a - b:yaw())
 			local n_ = 0
 			local ca, sa = cos(a), sin(a)
