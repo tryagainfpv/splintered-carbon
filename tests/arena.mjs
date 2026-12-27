@@ -1,9 +1,17 @@
-// Rules without a screen: spawns are clear, and every pickup can be reached.
+// Both arenas against the rules at the top of maps.js, without a screen: room to drive, no traps, everything reachable.
 import * as A from '../js/arena.js';
 let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x)};
-ok('16 spawns',A.spawns.length===16,A.spawns.length);
-for(const p of A.pads){const r=A.route(0,-60,p.x,p.z),e=r.at(-1);if(p.y<1.2&&Math.hypot(e[0]-p.x,e[1]-p.z)>5)ok('pad '+p.i+p.k,false,[p.x,p.z,'got to',e])}
-for(const s of A.spawns)for(const t of A.spawns){const r=A.route(s.x,s.z,t.x,t.z),e=r.at(-1);if(Math.hypot(r[0][0]-s.x,r[0][1]-s.z)>6)ok('route',false,[s.x,s.z])}
-ok('low pads reachable',!bad);console.log('high pads',A.pads.filter(p=>p.y>1).map(p=>p.k+'@'+p.y.toFixed(1)).join(' '));
-let T=performance.now();for(let i=0;i<20000;i++)A.ray(Math.sin(i)*80,1,Math.cos(i)*80,Math.sin(i*3)*80,1,Math.cos(i*5)*80);console.log('ray us',((performance.now()-T)/20).toFixed(1));T=performance.now();for(let i=0;i<100;i++)A.route(80,0,-80,Math.sin(i)*50);console.log('route ms',((performance.now()-T)/100).toFixed(2));
+// the outline of a thing at bumper height, as points every half metre
+let F=A.floor;const line=s=>{const o=[],P=(x,z)=>{const X=s.x+x*s.c+z*s.s,Z=s.z-x*s.s+z*s.c,f=F(X,Z),t=s.a+(s.b-s.a)*(z+s.hz)/(2*s.hz),u=s.thick?t-s.thick:s.y0;if(t-f>.5&&u-f<2.4)o.push([X,Z])};for(let i=-s.hz;i<=s.hz;i+=.5){P(-s.hx,i);P(s.hx,i)}for(let i=-s.hx;i<=s.hx;i+=.5){P(i,-s.hz);P(i,s.hz)}return o};
+export function measure(A){F=A.floor;const things=[...A.solids.filter(s=>s.x<320&&s.y0<4).map(s=>[s.k,line(s),s]),...A.rounds.filter(r=>r.x<320).map(r=>[r.k,Array.from({length:16},(_,i)=>[r.x+Math.cos(i*.3927)*r.r,r.z+Math.sin(i*.3927)*r.r]),r])].filter(t=>t[1].length);
+  const tight=[];for(let i=0;i<things.length;i++)for(let j=i+1;j<things.length;j++){let m=1e9,w;for(const p of things[i][1])for(const q of things[j][1]){const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<m){m=d;w=[(p[0]+q[0])/2,(p[1]+q[1])/2]}}let shut=0;if(m>1.4&&m<8)A.push(w[0],A.floor(...w),w[1],.6,.5,2,()=>shut=1);if(m>1.4&&m<8&&!shut)tight.push(`${things[i][0]} ${things[i][2].x},${things[i][2].z} and ${things[j][0]} ${things[j][2].x},${things[j][2].z}: ${m.toFixed(1)} m`)}
+  let free=0,all=0,sum=0;for(let x=-130;x<130;x+=2)for(let z=-120;z<120;z+=2){if(A.edge(x,z)>A.EDGE-3)continue;all++;let m=20;A.push(x,A.floor(x,z),z,20,.5,2.2,(a,b,d)=>m=Math.min(m,20-d));if(m>2.2){free++;sum+=m}}return{tight,area:all*4,free:free/all,room:sum/free}}
+if(process.argv[2]==='old'){const O=await import(process.argv[3]);const r=measure(O);console.log(r.tight.length,'tight gaps',r.area,'m2',(r.free*100).toFixed(0)+'% free','room',r.room.toFixed(1));process.exit()}
+for(const k of A.MAPKEYS){A.setMap(k);console.log('== '+A.MAPS[k].name);const m=measure(A);ok('no gap to get wedged in',!m.tight.length,'\n    '+m.tight.join('\n    '));ok('room to drive',m.free>.84&&m.room>9,`${m.area} m2, ${(m.free*100).toFixed(0)}% free, ${m.room.toFixed(1)} m to the nearest thing on average`);
+  ok('16 spawns',A.spawns.length===16,A.spawns.length);ok('ramps are broad',A.solids.every(s=>s.x>320||Math.abs(s.a-s.b)<2.65||Math.max(s.a,s.b)<3.1&&s.hx>3||s.hx>=5),'');
+  let far=[];const w=A.spawns[0];for(const[i,p]of A.spots.entries()){let hit=0;A.push(p[0],p[2],p[1],1.6,.5,2,()=>hit++);if(hit)far.push(`spot ${i} at ${p} is inside something`);if(p[2]<1.2&&p[2]>-3){const e=A.route(w.x,w.z,p[0],p[1]).at(-1);if(Math.hypot(e[0]-p[0],e[1]-p[1])>5)far.push(`spot ${i} at ${p} cannot be reached`)}for(const q of A.spots)if(q!==p&&Math.hypot(q[0]-p[0],q[1]-p[1])<6&&Math.abs(q[2]-p[2])<3)far.push(`spots ${p} and ${q} are close`);for(const b of A.barrels)if(Math.hypot(b.x-p[0],b.z-p[1])<3&&Math.abs(b.y-p[2])<2)far.push(`barrel on spot ${p}`)}
+  ok(`${A.spots.length} pickup spots are clear and reachable`,!far.length&&A.spots.length>=A.pads.length+16,'\n    '+far.join('\n    '));
+  const hi=k==='kiln'?[3.6,9.2,6.6,2.4]:[7.2,3.6,4.8,2.6];ok('spots up high',A.spots.filter(p=>p[2]>2).length>=6,A.spots.filter(p=>p[2]>1.5).map(p=>p[2].toFixed(1)).join(' '));
+  let b2=[];for(const b of A.barrels){let h=0;A.push(b.x,b.y,b.z,.6,.3,1,()=>h++);if(h||b.y>2.5)b2.push([b.x,b.z,b.y.toFixed(1)])}ok('barrels stand free',!b2.length,b2.join(' | '));
+  let r=0;for(const s of A.spawns)for(const t of A.spawns){const q=A.route(s.x,s.z,t.x,t.z),e=q.at(-1);if(Math.hypot(e[0]-t.x,e[1]-t.z)>5||Math.hypot(q[0][0]-s.x,q[0][1]-s.z)>5)r++}ok('every spawn can reach every other',!r,r);}
 process.exit(bad?1:0);

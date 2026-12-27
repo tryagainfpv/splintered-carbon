@@ -1,6 +1,6 @@
 # Splintered Carbon
 
-Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, one arena, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
+Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, two arenas, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
 
 ![A car going up in flames](docs/explosion.jpg)
 
@@ -28,6 +28,17 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 | Camera, look behind | C, V | View, R3 |
 | Pause | Esc | Menu |
 
+## Arenas
+
+| Arena | What it is |
+|---|---|
+| The Kiln | A dead carbon-fibre plant around a pit of molten resin, with a tower, a roof to climb and a skyway |
+| Breaker Bay | A ship-breaking beach. A freighter cut in half that you can drive through, or jump across, a slipway, and a pier over the shallows |
+
+![Breaker Bay](docs/breaker.jpg)
+
+Pick one, or let them take turns each round. Both follow the same rules, which `tests/arena.mjs` checks: no gap narrower than 8 m, broad ramps, and every place reachable. The layouts are in `js/maps.js`.
+
 ## Vehicles
 
 | Vehicle | Kind | Health | Special attack |
@@ -45,7 +56,7 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 
 ## Weapons
 
-Guns never run dry, but they overheat. Everything else comes from pickups, and each pickup turns into something different when it comes back.
+Guns never run dry, but they overheat. Everything else comes from pickups. There are always 26 in play. Take one, and ten seconds later something random appears somewhere random. The only rule is that there is always some repair and some armor about.
 
 | Weapon | What it does |
 |---|---|
@@ -70,7 +81,9 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 | `models/` | The Blender scripts that model each vehicle and the rider. `sh models/build.sh` rebuilds them all |
 | `js/cars.js` | The ten vehicles: numbers, paint, turrets, the rider's arms |
 | `js/cardata.js` | The packed models. Made by `models/pack.py` |
-| `js/arena.js`, `js/arenaart.js` | The Kiln: what is solid, and how it looks |
+| `js/maps.js` | The layout of each arena, and where pickups can appear |
+| `js/arena.js` | What is solid, how high the ground is, finding a way around |
+| `js/arenaart.js`, `js/breakerart.js` | How the arenas look |
 | `js/physics.js` | Infini-Rally's physics. `EASY` at the top sets grip, lean and how firmly slides are caught |
 | `js/drive.js`, `js/world.js`, `js/deck.js` | Fit that physics to this arena |
 | `js/game.js` | Weapons, damage, bots, matches |

@@ -106,6 +106,8 @@ export class FX{
   // damage smoke, then flames, from a car that is nearly done
   wound(x,y,z,v,k){this.puff(x,y,z,{v:b.copy(v).multiplyScalar(.35),r:.16+.12*k,grow:3.4,life:rand(.7,1.2),heat:k>.75?.95:0,cool:3,rise:3.2,col:k>.5?SOOT:SMOKE,drag:1.6})}
   dust(x,y,z,v,k=1){this.puff(x,y,z,{v:b.copy(v).multiplyScalar(.2),r:.16*k,grow:3.4,life:rand(.45,.8),rise:1.1,col:DUST,drag:2})}
+  // a new arena: its own dust and air, and none of the old marks
+  settle(L){DUST.splice(0,3,...L.dust);for(const m of[this.pm,this.hm])m.uniforms.fogC.value.set(L.air);this.mi=0;this.marks.count=0;this.P=[];this.S=[];this.B=[]}
   step(dt,cam){this.cam=cam;this.t+=dt;this.pm.uniforms.T.value=this.t;const A_=this.solid,B_=this.haze;A_.n=B_.n=0;
     for(let i=this.P.length-1;i>=0;i--){const p=this.P[i];p.t+=dt;if(p.t>=p.L){this.P.splice(i,1);continue}if(p.t<0)continue;const d=Math.exp(-p.d*dt);p.vx*=d;p.vz*=d;p.vy=p.vy*d+p.up*(1-d)*1.4;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
     for(const p of this.P){if(p.t<0)continue;const t=p.t/p.L,e=1-(1-t)**2.4,r=p.r*(1+(p.g)*e)*(1-.25*t*t),L=p.c===DUST?B_:A_,n=L.n++,o=n*4;L.a[o]=p.x;L.a[o+1]=p.y;L.a[o+2]=p.z;L.a[o+3]=r;L.b[o]=t*3+p.s;L.b[o+1]=p.h*Math.exp(-p.k*p.t);L.b[o+2]=p.s;L.b[o+3]=clamp((t-p.hole)/(1-p.hole),0,1);L.c.set(p.c,n*3)}

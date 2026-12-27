@@ -2,21 +2,23 @@
 import * as THREE from 'three';
 const G=new Uint8Array([70,70,70,255, 118,118,118,255, 205,205,205,255, 255,255,255,255]);
 export const ramp=new THREE.DataTexture(G,4,1);ramp.minFilter=ramp.magFilter=THREE.NearestFilter;ramp.needsUpdate=true;
+// the colour of the rim light and of the sky's reflection, which change with the arena
+export const look={rim:{value:new THREE.Vector3(1,.5,.36)},streak:{value:new THREE.Vector3(1,.62,.5)}};
 // o.gloss: strength of the drawn highlight and sky streak. o.head: GLSL declarations. o.colour: GLSL that sets c from p (place in the model) and n
 export function toon(o={}){
   const{gloss=.3,head='',colour='',uniforms={},key='',lamps=0,world=0,...rest}=o,m=new THREE.MeshToonMaterial({gradientMap:ramp,...rest});
   m.userData.u=uniforms;const gl={value:gloss};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms,{uGloss:gl});
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms,{uGloss:gl,uRimC:look.rim,uStreak:look.streak});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRP,vRN,vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRP=position;vRN=normal;vWP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRP,vRN,vWP;uniform float uGloss;float gG;'+head)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRP,vRN,vWP;uniform float uGloss;uniform vec3 uRimC,uStreak;float gG;'+head)
      .replace('#include <color_fragment>',(lamps?'float lit=step(1.02,max(vColor.r,max(vColor.g,vColor.b)));diffuseColor.rgb*=mix(vColor.rgb,vec3(.02),lit);':'#include <color_fragment>')+`\ngG=1.;{vec3 p=${world?'vWP':'vRP'},n=normalize(vRN),c=diffuseColor.rgb;${colour}\ndiffuseColor.rgb=c;}`)
      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>'+(lamps?'\ntotalEmissiveRadiance+=lit*max(vColor.rgb-1.,vec3(0.))*'+(uniforms.uB?'uB*1.1':'3.')+';':''))
      .replace('#include <opaque_fragment>',`{vec3 V=normalize(vViewPosition),R=reflect(-V,normal);float f=1.-max(dot(V,normal),0.);vec3 W=(vec4(R,0.)*viewMatrix).xyz;
        #if NUM_DIR_LIGHTS>0
        float sp=dot(R,directionalLights[0].direction);outgoingLight+=directionalLights[0].color*(smoothstep(.955,.965,sp)*.32+smoothstep(.80,.81,sp)*.06)*uGloss*gG;
        #endif
-       float st=smoothstep(.17,.19,W.y)*(1.-smoothstep(.36,.38,W.y))+.6*smoothstep(.44,.45,W.y)*(1.-smoothstep(.49,.50,W.y));outgoingLight+=vec3(1.,.62,.50)*st*.16*uGloss*gG;
-       outgoingLight+=vec3(1.,.50,.36)*smoothstep(.70,.74,f)*smoothstep(-.1,.35,(vec4(normal,0.)*viewMatrix).y)*.13;}\n#include <opaque_fragment>`)};
+       float st=smoothstep(.17,.19,W.y)*(1.-smoothstep(.36,.38,W.y))+.6*smoothstep(.44,.45,W.y)*(1.-smoothstep(.49,.50,W.y));outgoingLight+=uStreak*st*.16*uGloss*gG;
+       outgoingLight+=uRimC*smoothstep(.70,.74,f)*smoothstep(-.1,.35,(vec4(normal,0.)*viewMatrix).y)*.13;}\n#include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'toon'+key+lamps+world;return m}
 
 const quad=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))),cam0=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;
