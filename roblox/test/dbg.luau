@@ -1,0 +1,3 @@
+GAME()
+local function secs(n, f) for i = 1, n do if f then f(i) end STEP(1 / 60) end end
+for k = 1, 24 do secs(60) for j = 2, 3 do local f = _LIST[j] local A = f.ai if A then local p = f.b.p local foe = A.foe local g = A.p and A.p[math.min(A.i, #A.p)] or {0,0} print(k, f.name, string.format("at %.0f %.1f %.0f v %.1f thr %.1f br %.1f st %.2f off %.1f rev %.1f stuck %.1f jam %d wp %d/%d %.0f %.0f foe %s D %.0f hp %.0f gun %s rest %.1f heat %.2f", p.x, p.y, p.z, f.b:vf(), f.b.ctl.throttle, f.b.ctl.brake, f.b.ctl.steer, A.off, A.rev, A.stuck, A.jam, A.i, A.p and #A.p or 0, g[1], g[2], foe and foe.name or "-", foe and vector.magnitude(foe.b.p - p) or 0, f.hp, tostring(f.want.gun), A.rest, f.heat)) end end end

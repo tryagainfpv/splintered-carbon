@@ -1,0 +1,6 @@
+import {launch,open,srv} from './drv.mjs';import fs from 'fs';const O='/home/claude/rbx/test/';const b=await launch(),p=await open(b,'/index.html',{viewport:{width:1200,height:675}},`localStorage.setItem('splintered-carbon',JSON.stringify({at:0,q:2,car:'ironwake'}))`);await p.waitForFunction('window.G&&G.ready',null,{timeout:180000});
+const S=fs.readFileSync('/home/claude/rbx/out/run.txt','utf8').split('\n').filter(l=>l.startsWith('S ')).map(l=>l.split(' '));
+await p.evaluate(()=>{G.hold=true;document.getElementById('play').click();document.getElementById('solo').click();for(let i=0;i<90;i++)G.frame(1/60,false);for(const f of G.list)if(f.bot){f.back=1e9;f.dead=true;f.m.root.visible=false}document.getElementById('hud').style.display='none'});
+const at={start:[60,-66,-.5,20,0],bowl:[-10,34,2.6,24,14]};
+for(const n of['start','bowl']){const r=await p.evaluate(a=>{const me=G.me;me.b.place(a[0],a[1],a[2]);if(me.dead)me.dead=false;if(a[4]){me.b.v.set(Math.sin(a[2])*a[4],0,Math.cos(a[2])*a[4])}for(let i=0;i<a[3];i++)G.frame(1/60,false);G.frame(1/60);return[me.spec?.name,G.cam.position.toArray().map(v=>v*3.5),G.cam.fov]},at[n]);console.log(n,r);await p.screenshot({path:O+'orig_'+n+'.png'})}
+await b.close();srv.close();process.exit()

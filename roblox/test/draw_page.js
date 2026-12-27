@@ -1,0 +1,11 @@
+import * as T from 'three';
+const txt=await(await fetch('/out/run.txt')).text(),G={},M={},S={};for(const l of txt.split('\n')){const k=l.slice(0,2);if(k==='G ')G[+l.split(' ',2)[1]]=l;else if(k==='M '){const n=l.split(' ',2)[1];(M[n]=M[n]||[]).push(l)}else if(k==='S ')S[l.split(' ',2)[1]]=l.split(' ')}
+const R=new T.WebGLRenderer({preserveDrawingBuffer:true,antialias:true});R.setSize(1200,675);document.body.append(R.domElement);const tx={},L=new T.TextureLoader();
+for(let i=1;i<=30;i++){tx[i]=await L.loadAsync(`/test/tex/${i}.png`);tx[i].colorSpace=T.SRGBColorSpace;tx[i].flipY=false;tx[i].anisotropy=8}
+const nums=s=>s.split(',').map(Number);
+function geo(id,cols){const l=G[id].split(' '),n=+l[2],v=[];for(let i=0;i<n;i++)v.push(nums(l[3+i]));const p=[],u=[],c=[];const C=cols?cols.split(';').map(nums):null;for(let i=4+n;i<l.length;i++){const t=nums(l[i]);for(let k=0;k<3;k++){p.push(...v[t[k]-1]);if(t.length>4)u.push(t[4+k*2],t[5+k*2]);if(C&&t[3]){const q=new T.Color().setRGB(...C[t[3]-1].map(x=>x/255),T.SRGBColorSpace);c.push(q.r,q.g,q.b)}}}
+ const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(u.length)g.setAttribute('uv',new T.Float32BufferAttribute(u,2));if(c.length)g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g}
+const box=new T.BoxGeometry(1,1,1),wedge=new T.BoxGeometry(1,1,1);
+window.show=n=>{const sc=new T.Scene;let tris=0,parts=0;for(const l of M[n]){const q=l.split(' ');const id=+q[2],cls=q[3],col=nums(q[6]),sz=nums(q[7]),at=nums(q[8]),x=nums(q[9]),y=nums(q[10]),z=nums(q[11]);const g=id?geo(id,q[12]):cls==='WedgePart'?wedge:box;const m=new T.MeshBasicMaterial({color:new T.Color().setRGB(...col.map(v=>v/255),T.SRGBColorSpace),map:id&&+cls?tx[+cls]:null,vertexColors:!!g.attributes.color,transparent:+q[5]>.01,opacity:1-q[5]});const o=new T.Mesh(g,m);o.matrixAutoUpdate=false;o.matrix.makeBasis(new T.Vector3(...x),new T.Vector3(...y),new T.Vector3(...z)).setPosition(...at).scale(new T.Vector3(...sz));o.frustumCulled=false;sc.add(o);tris+=g.attributes.position.count/3;parts++}
+ const s=S[n],c=new T.PerspectiveCamera(+s[2],1200/675,.3,5000);c.matrixAutoUpdate=false;const[a,x,y,z]=[3,4,5,6].map(i=>new T.Vector3(...nums(s[i])));c.matrix.makeBasis(x,y,z).setPosition(a);c.updateMatrixWorld(true);R.render(sc,c);return{parts,tris}};
+window.ready=1;
