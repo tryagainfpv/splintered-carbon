@@ -1,0 +1,1 @@
+{"name":"splintered-carbon","version":"0.1.0","type":"module","private":true,"scripts":{"start":"node tools/serve.mjs","build":"node tools/build.mjs","test":"node tests/play.mjs"},"devDependencies":{"esbuild":"^0.28.2","peer":"^1.0.2","peerjs":"^1.5.5","playwright":"^1.66.1","three":"^0.180.0"}}

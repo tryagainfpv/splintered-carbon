@@ -1,0 +1,4 @@
+import {chromium} from 'playwright';import {serve} from '../tools/serve.mjs';
+export const srv=serve(0),base=()=>'http://localhost:'+srv.address().port;
+export const launch=()=>chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+export const open=async(b,url,o={},init)=>{const c=await b.newContext({viewport:{width:1280,height:720},...o}),p=await c.newPage();p.errs=[];p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|GL Driver|ERR_FAILED|CONTEXT|Failed to load/.test(m.text())){p.errs.push(m.text());console.log('['+m.type()+']',m.text().slice(0,600))}});p.on('pageerror',e=>{p.errs.push(e.message);console.log('ERR',e.stack?.slice(0,700))});await p.route(/googleapis|gstatic/,r=>r.abort());if(init)await p.addInitScript(init);await p.goto(base()+url);return p};

@@ -1,0 +1,1 @@
+import {launch,open,srv} from './drv.mjs';const b=await launch(),p=await open(b,'/tests/sheet.html',{viewport:{width:1400,height:800}});await p.waitForFunction('window.done',null,{timeout:90000});await p.screenshot({path:'shots/sheet.png'});await b.close();srv.close();
