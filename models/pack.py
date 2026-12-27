@@ -1,6 +1,7 @@
-"""Packs finished vehicles into js/cardata.js.  python3 pack.py <folder of .npz>  (order as in ORDER)"""
+"""Packs finished vehicles into js/cardata.js, and aircraft into js/craftdata.js.  python3 pack.py <folder of .npz> [craft]"""
 import numpy as np,json,gzip,base64,sys,os,struct
 ORDER='ironwake tensile sharkbite lastfare scorpion warhorse frostbite crusher deadweight marrow'.split()
+AIR='jet jetf jetr gunship lifter lifterf liftert haulf haulr haulw'.split();craft=len(sys.argv)>2;ORDER=AIR if craft else ORDER
 d=sys.argv[1];out=[];buf=[];at=0
 def zz(col):
     v=col.astype(np.int64);s=np.diff(v,prepend=0);s=((s+32768)%65536)-32768;z=((s<<1)^(s>>63))&0xffff;return bytes((z&255).astype(np.uint8))+bytes((z>>8).astype(np.uint8))
@@ -21,4 +22,4 @@ for k in ORDER:
             put(l+('' if n==0 else '~%d'%n),V,I[:m]);I=I[m:];n+=1
     out.append(dict(key=k,g=g,s=s))
 h=json.dumps(out,separators=(',',':')).encode();h+=b' '*((4-len(h)%4)%4);raw=struct.pack('<I',len(h))+h+b''.join(buf);z=gzip.compress(raw,9)
-open(os.path.dirname(os.path.abspath(__file__))+'/../js/cardata.js','w').write("// The vehicles, modelled in Blender (models/) and packed by models/pack.py. gzip, then base64.\nexport default \""+base64.b64encode(z).decode()+"\";\n");print([o['key'] for o in out],round(len(z)/1e6,2),'MB')
+open(os.path.dirname(os.path.abspath(__file__))+'/../js/'+('craftdata.js' if craft else 'cardata.js'),'w').write("// The "+('aircraft' if craft else 'vehicles')+", modelled in Blender (models/) and packed by models/pack.py. gzip, then base64.\nexport default \""+base64.b64encode(z).decode()+"\";\n");print([o['key'] for o in out],round(len(z)/1e6,2),'MB')

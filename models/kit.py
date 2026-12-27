@@ -366,11 +366,11 @@ class Car:
             i=0 if c in('paint','glass') else names.index(c);lays.setdefault(l,[]).append((P,N,np.full(P.shape[:2],i)))
         d={}
         for l,x in lays.items():
-            P=np.concatenate([a[0] for a in x]).reshape(-1,3);N=np.concatenate([a[1] for a in x]).reshape(-1,3);C=np.concatenate([a[2] for a in x]).reshape(-1);R=np.column_stack([np.round(P*4000),np.round(N*127),C]).astype(np.int32);u,i=np.unique(R,axis=0,return_inverse=True);i=i.reshape(-1,3);i=i[(i[:,0]!=i[:,1])&(i[:,1]!=i[:,2])&(i[:,0]!=i[:,2])];d['v_'+l]=u;d['i_'+l]=i
+            P=np.concatenate([a[0] for a in x]).reshape(-1,3);N=np.concatenate([a[1] for a in x]).reshape(-1,3);C=np.concatenate([a[2] for a in x]).reshape(-1);R=np.column_stack([np.round(P*4000/getattr(s,'unit',1)),np.round(N*127),C]).astype(np.int32);u,i=np.unique(R,axis=0,return_inverse=True);i=i.reshape(-1,3);i=i[(i[:,0]!=i[:,1])&(i[:,1]!=i[:,2])&(i[:,0]!=i[:,2])];d['v_'+l]=u;d['i_'+l]=i
         for l in list(lays):
             if l in getattr(s,'weigh',{}):v=d['v_'+l];d['v_'+l]=np.column_stack([v,np.round(s.weigh[l](v[:,:3]/4000)*127).astype(np.int32)])
-        allp=np.concatenate([d[k][:,:3] for k in d if k.startswith('v_') and k[2:] in('B','T','GL','TL','FK','RB','RA')])/4000
+        allp=np.concatenate([d[k][:,:3] for k in d if k.startswith('v_') and (hasattr(s,'unit') or k[2:] in('B','T','GL','TL','FK','RB','RA'))])/4000*getattr(s,'unit',1)
         inf=dict(key=s.key,pal=[list(s.pal[n]) for n in names],W=s.W,R=s.R,Rr=getattr(s,'Rr',s.R),fa=s.fa,ra=s.ra,tr=s.tr,trr=getattr(s,'trr',s.tr),box=[allp.min(0).round(3).tolist(),allp.max(0).round(3).tolist()],**s.info)
-        for k in('roof','zF','zR','sill','extra','tu','bike','fork','rig'):
+        for k in('roof','zF','zR','sill','extra','tu','bike','fork','rig','unit','at'):
             if hasattr(s,k):inf[k]=getattr(s,k)
         np.savez_compressed(path,js=json.dumps(inf),**d);print(s.key,{l:len(d['i_'+l]) for l in lays},'tris',sum(len(d['i_'+l]) for l in lays),'box',inf['box'])

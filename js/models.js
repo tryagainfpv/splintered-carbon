@@ -1,21 +1,20 @@
 // Unpacks the vehicle meshes in cardata.js. Metres, origin on the ground between the axles, +z forward, +x left.
 import * as THREE from 'three';
 import data from './cardata.js';
-const bin=atob(data),raw=new Uint8Array(bin.length);
-for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
+import air from './craftdata.js';
 export const MODELS={};
 let bytes,B0;
-export async function loadModels(){
-  const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const hl=new DataView(buf).getUint32(0,true);
-  bytes=new Uint8Array(buf);B0=4+hl;
-  for(const m of JSON.parse(new TextDecoder().decode(bytes.subarray(4,B0))))MODELS[m.key]=m;
+// the vehicles, then the aircraft. Each file is one gzip stream: a list of what is in it, then the numbers
+export async function loadModels(){for(const t of[data,air])await unpack(t)}
+async function unpack(text){
+  const bin=atob(text),raw=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
+  const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),hl=new DataView(buf).getUint32(0,true),b=new Uint8Array(buf),b0=4+hl;
+  for(const m of JSON.parse(new TextDecoder().decode(b.subarray(4,b0)))){m.bytes=b;m.B0=b0;MODELS[m.key]=m}
 }
 // every column is stored as zigzag steps from one value to the next, low bytes first, then high bytes
 function steps(at,n,out,o,k){let v=0;for(let i=0;i<n;i++){const z=bytes[at+i]|bytes[at+n+i]<<8;v+=(z>>>1)^-(z&1);out[o+i*k]=v}}
-const K=1/4000;
 export function geo(m,name,colour){
-  const q=m.g[name];if(!q)return null;
+  const q=m.g[name];if(!q)return null;bytes=m.bytes;B0=m.B0;const K=(m.s.unit||1)/4000;
   const[vo,n,io,ni]=q,W=(io-vo)/n/2,v=new Int16Array(n*W),ix=new Uint16Array(ni);
   for(let c=0;c<W;c++)steps(B0+vo+c*n*2,n,v,c,W);
   steps(B0+io,ni,ix,0,1);

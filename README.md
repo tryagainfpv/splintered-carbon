@@ -1,6 +1,6 @@
 # Splintered Carbon
 
-Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, two arenas, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
+Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, four arenas, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
 
 ![A car going up in flames](docs/explosion.jpg)
 
@@ -34,10 +34,20 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 |---|---|
 | The Kiln | A dead carbon-fibre plant around a pit of molten resin, with a tower, a roof to climb and a skyway |
 | Breaker Bay | A ship-breaking beach. A freighter cut in half that you can drive through, or jump across, a slipway, and a pier over the shallows |
+| Deadstick Field | A dead airbase. A control tower with a ramp that winds round it to the top, three green domed hangars, wrecked jets, helicopters and a transport to drive through, and aircraft that still fly over |
+| Whiteout Array | A radio telescope in the snow under the northern lights. The dish is a bowl to drive in, with a station roof, a pipe bridge and a hill around it |
 
 ![Breaker Bay](docs/breaker.jpg)
 
-Pick one, or let them take turns each round. Both follow the same rules, which `tests/arena.mjs` checks: no gap narrower than 8 m, broad ramps, and every place reachable. The layouts are in `js/maps.js`.
+![Deadstick Field](docs/deadstick.jpg)
+
+![Whiteout Array](docs/whiteout.jpg)
+
+The aircraft are original designs, modelled in Blender by `models/aircraft.py`.
+
+![The aircraft](docs/aircraft.jpg)
+
+Pick one, or let them take turns each round. All of them follow the same rules, which `tests/arena.mjs` checks: no gap narrower than 8 m, broad ramps, and every place reachable. The layouts are in `js/maps.js`.
 
 ## Vehicles
 
@@ -83,7 +93,8 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 | `js/cardata.js` | The packed models. Made by `models/pack.py` |
 | `js/maps.js` | The layout of each arena, and where pickups can appear |
 | `js/arena.js` | What is solid, how high the ground is, finding a way around |
-| `js/arenaart.js`, `js/breakerart.js` | How the arenas look |
+| `js/arenaart.js`, `js/breakerart.js`, `js/fieldart.js`, `js/snowart.js` | How the arenas look. `js/scenery.js` and `js/noise.js` hold what they share |
+| `js/craft.js`, `js/craftdata.js` | The aircraft: paint, wear, whole or wrecked; and their packed models |
 | `js/physics.js` | Infini-Rally's physics. `EASY` at the top sets grip, lean and how firmly slides are caught |
 | `js/drive.js`, `js/world.js`, `js/deck.js` | Fit that physics to this arena |
 | `js/game.js` | Weapons, damage, bots, matches |

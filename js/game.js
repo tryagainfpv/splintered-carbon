@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {CARS,ORDER,CarModel,Kit} from './cars.js';
 import {toon} from './toon.js';
 import {Body,bump} from './drive.js';
-import {inside,tutPads,EDGE,edge,ground,ray,clear,pads,spots,lay,spawns,barrels,route,stunts,open,pit,floor,map,setMap,MAPS,MAPKEYS,WATER} from './arena.js';
+import {inside,tutPads,EDGE,edge,ground,ray,clear,pads,spots,lay,spawns,barrels,route,stunts,open,pit,floor,map,setMap,MAPS,MAPKEYS,WATER,DISH} from './arena.js';
 import {missile,javelin} from './arenaart.js';
 import {packCar} from './net.js';
 import {clamp,rand,pick,wrap,lerp} from './util.js';
@@ -27,6 +27,8 @@ export class Fighter{
   get mid(){return o.set(this.b.p.x,this.b.p.y+this.spec.roof*.5,this.b.p.z).clone()}
   foe(f){return f!==this&&!f.dead&&(this.team<0||f.team!==this.team)}
 }
+// which arena: its place in MAPKEYS, or TURNS for the next one each round
+export const TURNS=9;
 export class Game{
   constructor(scene,fx,snd,net,art,ui){Object.assign(this,{scene,fx,snd,net,art,ui});this.f=new Map;this.me=null;this.shots=[];this.mines=new Map;this.jobs=[];this.mode=0;this.bots=true;this.sc={};this.tm={};this.left=ROUND;this.over=0;this.round=1;this.hq=new Map;this.sent=0;this.t=0;this.lv=0;
     const k=new Kit;missile(k);this.mg=k.build();const kj=new Kit;javelin(kj);this.jg=kj.build();this.javs=[];this.oils=[];this.ropes=[];this.rj=new Map;this.orbG=new THREE.IcosahedronGeometry(.3,2);net.onEvent=(e,p)=>this.hear(e,p);net.onChange=()=>{this.roster();ui.net()};net.onGone=()=>{this.roster();ui.toast('The lobby closed. You are playing on your own now.')}}
@@ -47,7 +49,7 @@ export class Game{
   side(f,t){if(f.team!==t){f.team=t;f.look()}}
   // ---- matches
   // which arena: 0 and 1 are fixed, 2 takes turns
-  mapFor(){return MAPKEYS[this.mp===2?(MAPKEYS.indexOf(map)+(this.round?1:0))%2:this.mp||0]}
+  mapFor(){return MAPKEYS[this.mp===TURNS?(MAPKEYS.indexOf(map)+(this.round?1:0))%MAPKEYS.length:this.mp||0]}
   goTo(k){if(k===map||!MAPS[k])return;this.wipe();setMap(k);this.art.show();this.fx.settle(this.art.look);for(const w of barrels){w.gone=0;w.hp=5;w.m.visible=true}for(const f of this.list){f.ai=null;if(f.local){f.dead=true;f.back=.4;if(f.m)f.m.root.visible=false}}this.ui.arena?.()}
   // pickups: what comes next, and where. Drawn at random, except that there is always some repair and some armor about
   draw(p){const n=k=>pads.reduce((s,q)=>s+(q!==p&&(q.back?q.nk:q.k)===k?1:0),0),r=Math.random(),k=n('heal')<3?'heal':n('armor')<2?'armor':r<.13?'heal':r<.24?'armor':r<.38?'turbo':pick(MIX),used=new Set(pads.map(q=>q===p?p.s:q.ns>=0?q.ns:q.s)),free=[];for(let i=0;i<spots.length;i++)if(!used.has(i))free.push(i);return[k,pick(free)]}
@@ -209,6 +211,8 @@ export class Game{
     if(hpk>.45&&f.hide<=0&&Math.random()<dt*(5+16*hpk)){const p=f.m.tilt.localToWorld(c.set(rand(-.3,.3)*f.spec.W,f.spec.sill+.45,f.spec.zF-.8));this.fx.wound(p.x,p.y,p.z,b_.v,hpk)}
     // through the shallows: a wake, and spray off the wheels
     if(map==='breaker'&&b_.on&&b_.p.y<WATER+.45&&b_.v.length()>5&&f.hide<=0){const q=b_.v.length();for(const i of[0,1,2,3])if(Math.random()<dt*q*1.1){const w=f.m.wheels[i].a.getWorldPosition(c),n=i%2?-1:1;this.fx.puff(w.x,WATER+.1,w.z,{v:a.set(b_.v.x*.3+rand(-2,2),rand(1.5,3.2)+q*.05,b_.v.z*.3+rand(-2,2)),r:.10,grow:2.2,life:rand(.3,.55),rise:-7,drag:1,col:[.78,.92,.90]});this.fx.spark(w.x,WATER+.1,w.z,b_.v.x*.3+rand(-4,4),rand(2,6),b_.v.z*.3+rand(-4,4),{life:.5,w:.03,col:[.9,1.05,1.0]})}}
+    // powder thrown up by the wheels
+    if(map==='whiteout'&&b_.on&&f.hide<=0&&Math.hypot(b_.p.x,b_.p.z)>DISH&&b_.p.y<floor(b_.p.x,b_.p.z)+.5){const q=b_.v.length();if(q>6)for(const i of[2,3])if(Math.random()<dt*q*.8){const w=f.m.wheels[i].a.getWorldPosition(c);this.fx.puff(w.x,b_.p.y+.15,w.z,{v:a.set(b_.v.x*.22+rand(-1.4,1.4),rand(.8,2.2)+q*.03,b_.v.z*.22+rand(-1.4,1.4)),r:.09,grow:2.6,life:rand(.3,.6),rise:-3,drag:1.6,col:[.80,.89,1]})}}
     const sp=b_.v.length(),sl=b_.side;if(b_.on&&(sl>3.4||(b_.ctl.hand>.5&&sp>5))){f.sk=(f.sk||0)+sp*dt;if(f.sk>.55){f.sk=0;for(const i of[2,3]){const w=f.m.wheels[i].a.getWorldPosition(c),yw=Math.atan2(b_.v.x,b_.v.z);this.fx.mark(0,w.x,w.z,b_.p.y,.26,.75,yw,.9);if(Math.random()<.4)this.fx.dust(w.x,b_.p.y+.15,w.z,b_.v,1.3)}}}
     if(f.safe>0)f.m.root.visible=f.local&&me?true:Math.sin(this.t*30)>-.4;else f.m.root.visible=true}
   // one exhaust, for a moment. p: its open end. d: which way it blows

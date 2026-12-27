@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import {RANGE,gates,BOX,PYLON,tutPads,solids,rounds,floor,edge,EDGE,walls,corners,pads,barrels,map,MAPS,WATER} from './arena.js';
 import {SLAG} from './maps.js';
 import {breaker,LOOKS} from './breakerart.js';
+import {field,FIELD} from './fieldart.js';
+import {snow,SNOW} from './snowart.js';
+import {N2} from './noise.js';
 import {toon,look} from './toon.js';
 import {Kit} from './cars.js';
 import {rng,rand} from './util.js';
-const R=rng(77),V=THREE.Vector3;
+const R=rng(77),V=THREE.Vector3,NONE=[];
 export class PKit extends Kit{constructor(p){super();this.p=p||{}}add(g,col,...a){return super.add(g,typeof col==='string'&&this.p[col]||col,...a)}}
-export const N2=`float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float ln(float x,float w){float f=abs(fract(x)-.5);return 1.-smoothstep(w,w+fwidth(x)*1.2,.5-f);}`;
+export {N2};
 // weathered plates: stains run down walls, seams every few metres, chips along them
 const WALL=`vec3 q=abs(n);vec2 uv=q.y>.7?p.xz:q.x>q.z?p.zy:p.xy;float a=ns(p*.35),b=ns(p*1.7),d=ns(p*7.);
  if(lit<.5){c*=a>.55?1.08:a>.36?.94:.78;float run=ns(vec3(uv.x*1.9,p.y*.16,uv.x*.3));if(q.y<.7)c=mix(c,c*vec3(.55,.42,.42),step(.62,run*.75+b*.25));c=mix(c,c*.62,step(.70,b*.6+d*.4));c=mix(c,c*1.25+.02,step(.74,ns(p*vec3(3.1,2.2,3.1)+9.)*.7+d*.3));}`;
@@ -41,7 +42,7 @@ export function dress(K,S,solids,rounds,pal={}){const wob=c=>{const k=new THREE.
     else if(k==='roof'){slab(s,wob('#655861'));for(let i=0;i<14;i++)put(S,s,.12,.09,27,'#514550',-26+i*4,h+.02,0);for(const z of[-13.3,13.3])put(S,s,56,.12,.3,'#c08a35',0,h+.05,z);for(const[x,z]of[[-14,8],[4,-9],[17,9]]){put(S,s,2.6,.10,2.6,'#8b8086',x,h+.05,z);put(S,s,1.9,.12,1.9,'#1d171d',x,h+.07,z)}for(let i=0;i<9;i++)put(S,s,.3,.5,26.6,'#4a3d42',-24+i*6,s.y0-.25,0);for(let i=0;i<8;i++)put(S,s,1.6,.12,.4,lamp,-21+i*6,s.y0-.56,i%2?5:-5)}
     else if(k==='press'){slab(s,wob('#5a4c56'));for(const y of[1,3.4,6.8])put(S,s,4.9,.34,4.9,'#8a4a34',0,y,0);for(const x of[-1,1])for(const z of[-1,1])S.tube(.26,8.6,'#9b9097',s.x+x*2.35,4.3,s.z+z*2.35,0,0,0,10);for(const q of[-1,1]){put(S,s,1.5,.9,.12,'#241c22',0,2.1,q*2.24);put(S,s,.22,.22,.1,red,-.4,2.2,q*2.3);put(S,s,.22,.22,.1,cyan,0,2.2,q*2.3);put(S,s,.22,.22,.1,lamp,.4,2.2,q*2.3)}}
     else if(k==='steel'){slab(s,wob('#7a4636'));for(let y=Math.ceil(s.y0);y<h;y+=1.4){put(S,s,2*s.hx+.18,.12,2*s.hz+.18,'#5a3830',0,y,0)}put(S,s,2*s.hx+.8,.5,2*s.hz+.8,'#4a3d42',0,Math.max(s.y0,floor(s.x,s.z))+.2,0);put(S,s,2*s.hx+.6,.4,2*s.hz+.6,'#4a3d42',0,h-.2,0)}
-    else if(k==='rail'){slab(s,wob('#8b8086'));for(let i=0;i<30;i++)put(S,s,.9,1.1,.2,i%3?'#c08a35':'#241c22',0,s.y0+.5,-s.hz+(i+.5)*s.hz/15)}
+    else if(k==='rail'&&!s.coil){slab(s,wob('#8b8086'));for(let i=0;i<30;i++)put(S,s,.9,1.1,.2,i%3?'#c08a35':'#241c22',0,s.y0+.5,-s.hz+(i+.5)*s.hz/15)}
     else if(k==='dock'||k==='slip'){slab(s,wob('#75656c'));if(k==='dock')for(let i=0;i<12;i++)for(const q of[-1,1])put(S,s,.3,1.1,.9,'#241c22',q*(s.hx+.1),1.5,-s.hz+1.6+i*3.2);for(const q of[-1,1])put(S,s,.4,.07,2*s.hz,'#c08a35',q*(s.hx-.3),h+.02,0)}
     else if(k==='crate'){slab(s,wob('#8a6a44'));for(const y of[s.y0+.15,h-.12])put(S,s,4.14,.28,4.14,'#5a432c',0,y,0);for(const x of[-1,1])for(const z of[-1,1])put(S,s,.3,h-s.y0,.3,'#5a432c',x*1.94,(h+s.y0)/2,z*1.94)}
     else if(k==='block'){slab(s,wob('#8d8086'));put(S,s,1.9,.5,5.3,'#75686f',0,.25,0);for(let i=0;i<5;i++)put(S,s,1.44,.5,.5,i%2?'#d8361f':'#e9e1cf',0,1.08,-2.1+i*1.05);for(const q of[-1,1])put(S,s,.16,.3,.7,'#241c22',q*.5,1.42,0)}
@@ -106,10 +107,10 @@ export function build(scene){
   for(const k in icon){const kit=new Kit;icon[k](kit);geos[k]=kit.build()}
   const all=[...pads,...tutPads];for(const p of all){const o=new THREE.Group;o.position.set(p.x,p.y,p.z);const c=new THREE.Color(KIND[p.k]);o.add(new THREE.Mesh(bgeo,metal));p.ring=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:c.clone().multiplyScalar(2.6)}));p.ring.position.y=.17;o.add(p.ring);p.icon=new THREE.Mesh(geos[p.k],metal);p.icon.castShadow=true;p.icon.scale.setScalar(1.25);o.add(p.icon);p.cone=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.0,2.6,24,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{c:{value:c}},vertexShader:'varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;varying float y;void main(){float a=floor((1.-y)*6.)/6.;gl_FragColor=vec4(c*1.3,a*a*.34);}'}));p.cone.position.y=1.4;o.add(p.cone);scene.add(o);p.o=o}
   // ---- which arena is up
-  const made={};let now=null;
-  const show=()=>{for(const k in made)made[k].g.visible=k===map;if(!made[map]){const g=new THREE.Group;scene.add(g);made[map]={g,step:(map==='kiln'?kilnArt:breaker)(g,wall,metal)};for(const b of barrels){b.m=new THREE.Mesh(bg,metal);b.m.castShadow=true;b.m.position.set(b.x,b.y,b.z);b.m.rotation.y=b.i;g.add(b.m)}g.traverse(o=>{o.matrixAutoUpdate=o===g||barrels.some(b=>b.m===o)||!!o.userData.moves;if(!o.matrixAutoUpdate)o.updateMatrix()})}
+  const run=f=>(...a)=>{const r=f(...a);return typeof r==='function'?{step:r}:r},MAKE={kiln:run(kilnArt),breaker:run(breaker),deadstick:field,whiteout:snow};Object.assign(LOOKS,FIELD,SNOW);const made={};let now=null;
+  const show=()=>{for(const k in made)made[k].g.visible=k===map;if(!made[map]){const g=new THREE.Group;scene.add(g);made[map]={g,...MAKE[map](g,wall,metal)};for(const b of barrels){b.m=new THREE.Mesh(bg,metal);b.m.castShadow=true;b.m.position.set(b.x,b.y,b.z);b.m.rotation.y=b.i;g.add(b.m)}g.traverse(o=>{o.matrixAutoUpdate=o===g||barrels.some(b=>b.m===o)||!!o.userData.moves;if(!o.matrixAutoUpdate)o.updateMatrix()})}
     now=made[map];const L=art.look=LOOKS[map];SUN.copy(L.sun);look.rim.value.set(...L.rim);look.streak.value.set(...L.streak)};
-  const art={KIND,geos,metal,show,step(t,fx,cam,dt){now?.step(t,fx,dt);for(const p of all){const up=!p.back;p.o.visible=up||p.s===undefined;if(p.o.position.x!==p.x||p.o.position.z!==p.z||p.o.position.y!==p.y)p.o.position.set(p.x,p.y,p.z);p.icon.visible=p.cone.visible=up;if(p.k1!==p.k){p.k1=p.k;p.icon.geometry=geos[p.k];p.cone.material.uniforms.c.value=new THREE.Color(KIND[p.k])}p.ring.material.color.set(KIND[p.k]).multiplyScalar(up?2.6:.12);if(up){p.icon.position.y=1.35+Math.sin(t*2+p.i)*.14;p.icon.rotation.y=t*1.6+p.i;p.o.scale.setScalar(p.grow=Math.min(1,(p.grow??1)+dt*4))}else p.grow=.05}}};
+  const art={KIND,geos,metal,show,air:()=>now?.air||NONE,step(t,fx,cam,dt){now?.step(t,fx,dt,cam);for(const p of all){const up=!p.back;p.o.visible=up||p.s===undefined;if(p.o.position.x!==p.x||p.o.position.z!==p.z||p.o.position.y!==p.y)p.o.position.set(p.x,p.y,p.z);p.icon.visible=p.cone.visible=up;if(p.k1!==p.k){p.k1=p.k;p.icon.geometry=geos[p.k];p.cone.material.uniforms.c.value=new THREE.Color(KIND[p.k])}p.ring.material.color.set(KIND[p.k]).multiplyScalar(up?2.6:.12);if(up){p.icon.position.y=1.35+Math.sin(t*2+p.i)*.14;p.icon.rotation.y=t*1.6+p.i;p.o.scale.setScalar(p.grow=Math.min(1,(p.grow??1)+dt*4))}else p.grow=.05}}};
   show();return art}
 export const SUN=LOOKS.kiln.sun.clone();
 export function javelin(k){k.tube(.11,1.25,'#cfc7d6',0,0,-.05).spike(.11,.42,'#d23aa4',0,0,.78,Math.PI/2).tube(.12,.1,'#241c22',0,0,.42).tube(.125,.16,'#d23aa4',0,0,-.1).tube(.09,.16,'#241c22',0,0,-.74,Math.PI/2,0,0,10,.13);for(let i=0;i<4;i++){const a=i*Math.PI/2;k.box(.46,.03,.2,'#d23aa4',Math.cos(a)*.24,Math.sin(a)*.24,-.5,0,0,a).box(.26,.025,.14,'#cfc7d6',Math.cos(a)*.17,Math.sin(a)*.17,.24,0,0,a)}return k}

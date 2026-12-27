@@ -11,7 +11,7 @@ for(const k of A.MAPKEYS){A.setMap(k);console.log('== '+A.MAPS[k].name);const m=
   ok('16 spawns',A.spawns.length===16,A.spawns.length);ok('ramps are broad',A.solids.every(s=>s.x>320||Math.abs(s.a-s.b)<2.65||Math.max(s.a,s.b)<3.1&&s.hx>3||s.hx>=5),'');
   let far=[];const w=A.spawns[0];for(const[i,p]of A.spots.entries()){let hit=0;A.push(p[0],p[2],p[1],1.6,.5,2,()=>hit++);if(hit)far.push(`spot ${i} at ${p} is inside something`);if(p[2]<1.2&&p[2]>-3){const e=A.route(w.x,w.z,p[0],p[1]).at(-1);if(Math.hypot(e[0]-p[0],e[1]-p[1])>5)far.push(`spot ${i} at ${p} cannot be reached`)}for(const q of A.spots)if(q!==p&&Math.hypot(q[0]-p[0],q[1]-p[1])<6&&Math.abs(q[2]-p[2])<3)far.push(`spots ${p} and ${q} are close`);for(const b of A.barrels)if(Math.hypot(b.x-p[0],b.z-p[1])<3&&Math.abs(b.y-p[2])<2)far.push(`barrel on spot ${p}`)}
   ok(`${A.spots.length} pickup spots are clear and reachable`,!far.length&&A.spots.length>=A.pads.length+16,'\n    '+far.join('\n    '));
-  const hi=k==='kiln'?[3.6,9.2,6.6,2.4]:[7.2,3.6,4.8,2.6];ok('spots up high',A.spots.filter(p=>p[2]>2).length>=6,A.spots.filter(p=>p[2]>1.5).map(p=>p[2].toFixed(1)).join(' '));
+  ok('spots up high',A.spots.filter(p=>p[2]>2).length>=6,A.spots.filter(p=>p[2]>1.5).map(p=>p[2].toFixed(1)).join(' '));
   let b2=[];for(const b of A.barrels){let h=0;A.push(b.x,b.y,b.z,.6,.3,1,()=>h++);if(h||b.y>2.5)b2.push([b.x,b.z,b.y.toFixed(1)])}ok('barrels stand free',!b2.length,b2.join(' | '));
   let r=0;for(const s of A.spawns)for(const t of A.spawns){const q=A.route(s.x,s.z,t.x,t.z),e=q.at(-1);if(Math.hypot(e[0]-t.x,e[1]-t.z)>5||Math.hypot(q[0][0]-s.x,q[0][1]-s.z)>5)r++}ok('every spawn can reach every other',!r,r);}
 process.exit(bad?1:0);

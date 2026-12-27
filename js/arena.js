@@ -1,11 +1,11 @@
 // Whichever arena is up: what is solid, how high the ground is, and what stops a bullet. The layouts are in maps.js.
 // Nothing here draws anything (see arenaart.js), so the game rules can be tested without a screen.
 import {clamp} from './util.js';
-import {MAPS,MAPKEYS,WATER} from './maps.js';
-export {MAPS,MAPKEYS,WATER};
+import {MAPS,MAPKEYS,WATER,DISH} from './maps.js';
+export {MAPS,MAPKEYS,WATER,DISH};
 
 export const EDGE=118;                       // edge() reaches this at the outer walls, whatever shape the arena is
-export let map='',ver=0,walls=[],corners=[],solids=[],rounds=[],barrels=[],spots=[],spawns=[],stunts=[],pit=0;
+export let map='',ver=0,walls=[],corners=[],solids=[],rounds=[],barrels=[],spots=[],spawns=[],stunts=[],pit=0,spirals=[];
 let M=null,grid=[],cost=null;
 // the firing range for the tutorial stands well away from the plant, past x=320: a flat walled yard
 export const RANGE={x:420,w:42,z:90},far=x=>x>320;
@@ -17,6 +17,11 @@ export const floor=(x,z)=>x>320?0:M.floor(x,z,edge(x,z)-(EDGE-13));
 // thick: the underside follows the top (a ramp you can drive beneath). k: what it is made of, for the artist.
 function box(k,x,z,hx,hz,y0,a,b=a,yaw=0,o={}){const s={k,x,z,hx,hz,y0,a,b,yaw,c:Math.cos(yaw),s:Math.sin(yaw),r:Math.hypot(hx,hz),...o};solids.push(s);return s}
 const post=(k,x,z,r,y0,y1)=>rounds.push({k,x,z,r,y0,y1});
+// A spiral ramp round a tower. It starts on the ground at angle a0 (0 is +x, a quarter turn is +z), climbs k metres for each radian, and
+// after `climb` radians runs on level for `flat` more. r0, r1: inner and outer edge
+const TAU=Math.PI*2,spiral=o=>{o.top=o.climb*o.k;o.end=o.climb+o.flat;o.th=.5;spirals.push(o);return o};
+export const coil=(o,q)=>Math.min(q,o.climb)*o.k;
+function onCoil(o,x,z,f){const dx=x-o.x,dz=z-o.z,r=Math.hypot(dx,dz);if(r<o.r0||r>o.r1)return;let q=(Math.atan2(dz,dx)-o.a0)%TAU;if(q<0)q+=TAU;for(;q<=o.end;q+=TAU)f(coil(o,q))}
 const E=Math.PI/2;
 
 // ---- the firing range
@@ -37,7 +42,7 @@ const top=(s,lz)=>s.a+(s.b-s.a)*(lz+s.hz)/(2*s.hz);
 const GC=6,GN=48;
 let yard=null;
 function here(x,z){if(x>320)return yard||(yard=solids.filter(s=>s.x>320));const i=Math.floor(x/GC)+GN/2,j=Math.floor(z/GC)+GN/2;if(i<0||j<0||i>=GN||j>=GN)return[];const k=i*GN+j;return grid[k]||(grid[k]=solids.filter(s=>Math.hypot(s.x-(i-GN/2+.5)*GC,s.z-(j-GN/2+.5)*GC)<s.r+GC*.71))}
-export function ground(x,z,y=99){let h=floor(x,z);for(const s of here(x,z)){if(s.a>y&&s.b>y)continue;if(Math.abs(x-s.x)>s.r||Math.abs(z-s.z)>s.r||!inR(s,x,z))continue;const t=top(s,s.lz);if(t<=y&&t>h)h=t}return h}
+export function ground(x,z,y=99){let h=floor(x,z);for(const s of here(x,z)){if(s.a>y&&s.b>y)continue;if(Math.abs(x-s.x)>s.r||Math.abs(z-s.z)>s.r||!inR(s,x,z))continue;const t=top(s,s.lz);if(t<=y&&t>h)h=t}if(x<320)for(const o of spirals)onCoil(o,x,z,t=>{if(t<=y&&t>h)h=t});return h}
 
 // Push a circle standing at height y (its underside) out of every wall. Calls hit(nx,nz,depth) for each.
 export function push(x,y,z,r,step,tall,hit){
@@ -67,6 +72,7 @@ export function ray(ax,ay,az,bx,by,bz){
     if(lo<=hi&&lo<best)best=lo;
   }
   for(const o of rounds){const px=ax-o.x,pz=az-o.z,A=dx*dx+dz*dz,B=px*dx+pz*dz,C=px*px+pz*pz-o.r*o.r,D=B*B-A*C;if(D<0||A<1e-9)continue;const t=(-B-Math.sqrt(D))/A,y=ay+dy*t;if(t>=0&&t<best&&y<o.y1&&y>o.y0)best=t}
+  for(const o of spirals){const A=dx*dx+dz*dz,t0=clamp(-((ax-o.x)*dx+(az-o.z)*dz)/(A+1e-9),0,1);if(Math.hypot(ax+dx*t0-o.x,az+dz*t0-o.z)>o.r1||Math.min(ay,by)>o.top+.1)continue;const n=Math.ceil(len/.8);let p=ay;for(let i=1;i<=n;i++){const t=i/n;if(t>=best)break;const y=ay+dy*t;let hit=0;onCoil(o,ax+dx*t,az+dz*t,h=>{const lo=h-o.th;if((p>=h&&y<h)||(p<=lo&&y>lo)||(y>lo&&y<h))hit=1});if(hit){best=t;break}p=y}}
   const n=Math.ceil(len/3);for(let i=1;i<=n;i++){const t=i/n;if(t>=best)break;const x=ax+dx*t,z=az+dz*t;if(ay+dy*t<floor(x,z)-.05||edge(x,z)>EDGE){best=t;break}}
   return best;
 }
@@ -94,12 +100,12 @@ export function route(ax,az,bx,bz){
 // ---- changing arenas. Each is worked out once and kept
 const kept={},yardS=solids.slice(),yardR=rounds.slice();
 export function setMap(k){if(!MAPS[k])k='kiln';if(k===map)return;map=k;ver++;M=MAPS[k];walls=M.walls;pit=M.pit||0;stunts=M.stunts;let K=kept[k];
-  if(K)({corners,solids,rounds,barrels,spots,spawns,grid,cost}=K);
-  else{grid=[];solids=yardS.slice();rounds=yardR.slice();
+  if(K)({corners,solids,rounds,spirals,barrels,spots,spawns,grid,cost}=K);
+  else{grid=[];solids=yardS.slice();rounds=yardR.slice();spirals=[];
     corners=walls.map((a,i)=>{const b=walls[(i+1)%8],d=a[0]*b[1]-a[1]*b[0];return[(a[2]*b[1]-b[2]*a[1])/d,(b[2]*a[0]-a[2]*b[0])/d]}); // where wall i meets the next
-    M.build({box,post,floor});
+    M.build({box,post,floor,spiral});
     barrels=M.barrels.map(([x,z],i)=>({i,x,z,r:.62,y:ground(x,z,1.5),gone:0}));spots=M.spots.map(([x,z,y])=>[x,z,ground(x,z,y??1)]);
     spawns=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2;let r=60;while(edge(Math.cos(a)*r,Math.sin(a)*r)<EDGE-[27,40,24,34][i%4])r++;const x=Math.cos(a)*r,z=Math.sin(a)*r;for(let k=0;k<300;k++){const q=k*.12,X=x+Math.cos(k*2.4)*q,Z=z+Math.sin(k*2.4)*q;if(edge(X,Z)>EDGE-10)continue;let bad=0;push(X,floor(X,Z),Z,4.5,.5,3,()=>bad++);if(!bad&&ground(X,Z,3)<=floor(X,Z)+.1&&!spawns.some(s=>Math.hypot(s.x-X,s.z-Z)<9)){spawns.push({x:X,z:Z,yaw:Math.atan2(-X,-Z)});break}}}
-    survey();kept[k]={corners,solids,rounds,barrels,spots,spawns,grid,cost}}
+    survey();kept[k]={corners,solids,rounds,spirals,barrels,spots,spawns,grid,cost}}
   for(const p of pads){p.s=-1;p.y=-50;p.back=1;p.ns=-1}}
 setMap('kiln');
