@@ -10,7 +10,7 @@ const wallObs=walls.map(a=>({box:1,rail:1,x:a[0]*(EDGE+3),z:a[1]*(EDGE+3),yaw:Ma
 const boxObs=solids.map(s=>({box:1,x:s.x,z:s.z,yaw:s.yaw,hx:s.hx,hz:s.hz,y0:0,y1:0,s,rail:s.k==='rail'?1:0})),roundObs=rounds.map(o=>({x:o.x,z:o.z,r:o.r,y0:o.y0,y1:o.y1}));
 export const barrelObs=barrels.map(b=>({x:b.x,z:b.z,r:b.r,y0:b.y,y1:b.y+1.3,brk:3,loss:.25,kind:'barrel',b}));
 export function obstaclesNear(x,z,r,out){out.length=0;
-  for(const o of wallObs)if(x*o.a[0]+z*o.a[1]>EDGE-r)out.push(o);
+  if(x<320)for(const o of wallObs)if(x*o.a[0]+z*o.a[1]>EDGE-r)out.push(o);
   for(const o of boxObs){const s=o.s,dx=x-s.x,dz=z-s.z,m=s.r+r;if(dx*dx+dz*dz>m*m)continue;const lx=dx*s.c-dz*s.s,lz=dx*s.s+dz*s.c;if(Math.abs(lx)>s.hx+r||Math.abs(lz)>s.hz+r)continue;
     // a ramp is only a wall where it stands taller than the car beside it
     const qx=clamp(lx,-s.hx,s.hx),qz=clamp(lz,-s.hz,s.hz),t=s.a+(s.b-s.a)*(qz+s.hz)/(2*s.hz);o.y1=t-.22;

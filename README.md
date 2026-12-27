@@ -8,7 +8,7 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 
 - **Play from one file:** open `dist/Splintered-Carbon.html`.
 - **Play from source:** `npm start`, then http://localhost:8080. The folder also works on GitHub Pages as it is.
-- **Test:** `npm i`, then `node tests/play.mjs`, `node tests/peer.mjs`, `node tests/pad.mjs`, `node tests/arms.mjs`, `node --import ./tests/three-hook.mjs tests/drive.mjs` (and `ramps.mjs`).
+- **Test:** `npm i`, then `node tests/play.mjs`, `node tests/peer.mjs`, `node tests/pad.mjs`, `node tests/arms.mjs`, `node tests/tutorial.mjs`, `node --import ./tests/three-hook.mjs tests/drive.mjs` (and `ramps.mjs`).
 - **Rebuild the single file:** `npm run build`.
 
 ## Controls
@@ -56,6 +56,7 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 | `js/game.js` | Weapons, damage, bots, matches |
 | `js/fx.js`, `js/toon.js` | Smoke, fire, sparks, beams; cel shading, ink lines, glow |
 | `js/sound.js`, `js/enginedsp.js`, `js/tyredsp.js` | Sound. Engines and tyres are Infini-Rally's |
+| `js/tutorial.js` | The firing range lessons |
 | `js/pad.js` | Controllers |
 | `js/net.js`, `js/p2p.js` | Lobbies and messages |
 

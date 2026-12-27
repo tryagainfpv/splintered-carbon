@@ -7,9 +7,11 @@ const PIT=34,DEEP=7;                         // the bowl in the middle
 export const SLAG=8.5;                       // radius of the molten resin at the bottom of it
 const AX=[];for(let i=0;i<8;i++)AX.push([Math.cos(i*Math.PI/4+Math.PI/8),Math.sin(i*Math.PI/4+Math.PI/8)]);
 export const walls=AX;
-export function edge(x,z){let m=-1e9;for(const a of AX){const d=x*a[0]+z*a[1];if(d>m)m=d}return m}
+// the firing range for the tutorial stands well away from the plant, past x=320: a flat walled yard
+export const RANGE={x:420,w:42,z:90},far=x=>x>320;
+export function edge(x,z){if(x>320)return EDGE+Math.max(Math.abs(x-RANGE.x)-RANGE.w,Math.abs(z)-RANGE.z);let m=-1e9;for(const a of AX){const d=x*a[0]+z*a[1];if(d>m)m=d}return m}
 // bare ground, before anything is built on it: a bowl in the middle and a bank up to the walls
-export function floor(x,z){
+export function floor(x,z){if(x>320)return 0;
   const r=Math.hypot(x,z),b=edge(x,z)-(EDGE-13);
   let y=0;
   if(r<PIT)y-=DEEP/2*(1+Math.cos(Math.PI*Math.max(0,r-5)/(PIT-5)));
@@ -67,6 +69,18 @@ box('kick',-52,-24,4,6,0,0,2.6,.5);box('kick',-50,24,4,6,0,0,2.6,2.6);
 for(const[x,z,w]of[[40,-38,.3],[-40,-38,-.4],[42,32,.7],[-44,42,-.2],[50,14,1.2],[-58,0,.1],[20,-50,E],[-20,48,E+.2]])box('block',x,z,.7,2.6,0,1.3,1.3,w);
 for(const[x,z]of[[46,-22],[-46,-4],[34,46]])post('stack',x,z,1.7,0,9);
 
+// ---- the firing range
+const GX=RANGE.x;for(const q of[-1,1]){box('wall',GX+q*(RANGE.w+.6),0,.6,RANGE.z+1.2,0,5.4);box('wall',GX,q*(RANGE.z+.6),RANGE.w,.6,0,q>0?8:5.4)}
+export const gates=[[GX-7,-58],[GX+8,-44],[GX-6,-30]],BOX=[GX,-13],PYLON=[GX,4];
+for(const[x,z]of gates)for(const q of[-4.6,4.6])post('gate',x+q,z,.35,0,5);
+post('pylon',PYLON[0],PYLON[1],.9,0,3);
+for(const q of[-1,1])for(let i=0;i<4;i++)box('block',GX+q*30,20+i*18,.7,2.6,0,1.3);
+for(const[x,z]of[[GX-20,70],[GX+20,70]])box('box'+(x>GX?1:2),x,z,1.3,6.1,0,2.7,2.7,E,{n:1});
+// what lies on it. The first is for the lesson, the rest appear once the lessons are over
+export const tutPads=[['seek',0,22],['heal',-34,-60],['armor',34,-60],['fire',-34,-42],['ammo',34,-42],['rail',-34,-24],['mine',34,-24],['emp',-34,-6],['acid',34,-6],['jav',-34,12],['bash',34,12],['turbo',34,-76]].map(([k,x,z],i)=>({i,k,k0:k,x:GX+x,z,y:0,back:0}));
+// keeps a flying thing inside whichever yard it is in
+export function inside(p,m){if(far(p.x)){p.x=clamp(p.x,GX-RANGE.w+m,GX+RANGE.w-m);p.z=clamp(p.z,-RANGE.z+m,RANGE.z-m)}else{const e=edge(p.x,p.z);if(e>EDGE-m){p.x*=(EDGE-m)/e;p.z*=(EDGE-m)/e}}}
+
 // Barrels: shoot one and it goes up
 export const barrels=[[22,36],[23.5,37.5],[-23,-37],[-38,-44],[-24,-62],[1,-70],[28,-73],[43,-66],[56,-30],[80,-30],[60,30],[-70,30],[-66,-20],[-72,6],[-18,58],[18,74],[5,70],[-60,54]].map(([x,z],i)=>({i,x,z,r:.62,y:0,gone:0}));
 
@@ -74,13 +88,14 @@ const inR=(s,x,z)=>{const dx=x-s.x,dz=z-s.z;s.lx=dx*s.c-dz*s.s;s.lz=dx*s.s+dz*s.
 const top=(s,lz)=>s.a+(s.b-s.a)*(lz+s.hz)/(2*s.hz);
 // the ground under a point: the highest surface that is not above y
 const GC=6,GN=40,grid=[];
-function here(x,z){const i=Math.floor(x/GC)+GN/2,j=Math.floor(z/GC)+GN/2;if(i<0||j<0||i>=GN||j>=GN)return[];const k=i*GN+j;return grid[k]||(grid[k]=solids.filter(s=>Math.hypot(s.x-(i-GN/2+.5)*GC,s.z-(j-GN/2+.5)*GC)<s.r+GC*.71))}
+let yard=null;
+function here(x,z){if(x>320)return yard||(yard=solids.filter(s=>s.x>320));const i=Math.floor(x/GC)+GN/2,j=Math.floor(z/GC)+GN/2;if(i<0||j<0||i>=GN||j>=GN)return[];const k=i*GN+j;return grid[k]||(grid[k]=solids.filter(s=>Math.hypot(s.x-(i-GN/2+.5)*GC,s.z-(j-GN/2+.5)*GC)<s.r+GC*.71))}
 export function ground(x,z,y=99){let h=floor(x,z);for(const s of here(x,z)){if(s.a>y&&s.b>y)continue;if(Math.abs(x-s.x)>s.r||Math.abs(z-s.z)>s.r||!inR(s,x,z))continue;const t=top(s,s.lz);if(t<=y&&t>h)h=t}return h}
 for(const b of barrels)b.y=ground(b.x,b.z,1);
 
 // Push a circle standing at height y (its underside) out of every wall. Calls hit(nx,nz,depth) for each.
 export function push(x,y,z,r,step,tall,hit){
-  const e=edge(x,z)+r-EDGE;if(e>0)for(const a of AX){const d=x*a[0]+z*a[1]+r-EDGE;if(d>0)hit(-a[0],-a[1],d)}
+  const e=edge(x,z)+r-EDGE;if(e>0&&x<320)for(const a of AX){const d=x*a[0]+z*a[1]+r-EDGE;if(d>0)hit(-a[0],-a[1],d)}
   for(const s of solids){
     if(Math.abs(x-s.x)>s.r+r||Math.abs(z-s.z)>s.r+r)continue;
     const inside=inR(s,x,z),lx=s.lx,lz=s.lz,qx=clamp(lx,-s.hx,s.hx),qz=clamp(lz,-s.hz,s.hz),t=top(s,qz),under=s.thick?t-s.thick:s.y0;

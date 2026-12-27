@@ -1,0 +1,22 @@
+// Plays every lesson on the firing range with a pretend controller, the way a new driver would.
+import {launch,open,srv} from './drv.mjs';const b=await launch();let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,JSON.stringify(x))};
+const p=await open(b,'/index.html',{},`{const P={index:0,id:'Xbox',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};window.P=P;navigator.getGamepads=()=>[P]}`);
+await p.waitForFunction('window.G&&G.ready',null,{timeout:120000});const E=f=>p.evaluate(f),pic=async n=>{await E('G.frame(1/60)');await p.screenshot({path:'shots/t-'+n+'.png',timeout:90000})};
+await E(()=>{G.hold=true;window.set=(i,v)=>{P.buttons[i]={pressed:v>.1,value:v}};window.run=n=>{for(let i=0;i<n;i++)G.frame(1/60,false)};window.tap=i=>{set(i,1);run(3);set(i,0);run(3)};window.rest=()=>{for(let i=0;i<17;i++)set(i,0);P.axes.fill(0)};
+ window.L=()=>G.tut?.i;
+ // drive to a point until done() or time runs out
+ window.to=(x,z,done,o={})=>{const n=(o.t||20)*60;for(let i=0;i<n&&!done();i++){const m=G.me.b;let e=Math.atan2(x-m.p.x,z-m.p.z)-m.yaw;while(e>3.14)e-=6.283;while(e<-3.14)e+=6.283;const D=Math.hypot(x-m.p.x,z-m.p.z);P.axes[0]=Math.max(-1,Math.min(1,-e*2.2));const top=o.v||11;set(7,m.vf<Math.min(top,o.stop?D*.8:99)?.8:0);set(6,o.stop&&(D<1.5||m.vf>D*1.2)?.8:0);run(1)}rest();return done()};
+ window.face=(done,b)=>{for(let i=0;i<900&&!done();i++){const m=G.me.b,q=G.tut.aim.b.p;let e=Math.atan2(q.x-m.p.x,q.z-m.p.z)-m.yaw;while(e>3.14)e-=6.283;while(e<-3.14)e+=6.283;P.axes[0]=Math.max(-1,Math.min(1,-e*3));set(7,m.vf<4&&Math.abs(e)>.04?.6:0);const ready=Math.abs(e)<.12;set(b,ready&&(b===0||i%50<8)?1:0);run(1)}rest();return done()}});
+await E('run(30)');await pic('front');await E('tap(15);tap(0);run(20)');ok('Tutorial opens the range',await E('!!G.tut&&G.list.length===1&&G.me.b.p.x>400'));await pic('1');
+const next=async(n,r)=>{ok(n,r,await E('G.tut&&[G.tut.i,G.me.b.p.toArray().map(Math.round).join()]'));await E('rest();run(75)')};
+await next('gates',await E('to(413,-58,()=>G.tut.n>0)&&to(428,-44,()=>G.tut.n>1)&&to(414,-30,()=>G.tut.n>2)'));ok('on to braking',await E('L()')===1);
+await next('stops in the box',await E('to(420,-13,()=>G.tut.wait>0,{stop:1})'));await pic('3');
+await next('handbrake turn',await E('(()=>{to(420,40,()=>G.me.b.vf>10);set(7,.6);P.axes[0]=1;set(5,1);for(let i=0;i<240&&!G.tut.wait;i++)run(1);return G.tut.wait>0})()'));
+await next('picks up the weapon',await E('to(420,22,()=>G.tut.wait>0)'));ok('has heat seekers',await E('G.me.am.seek>0'));await pic('5');
+await next('machine guns',await E('face(()=>G.tut.wait>0,0)'));await pic('6');
+await next('heat seeker',await E('face(()=>G.tut.wait>0,1)'));await E('for(let k=0;k<6&&G.me.sel!=="rail";k++)tap(3)');ok('switched to the rail gun',await E('G.me.sel==="rail"&&G.tut.sub===1'));await pic('7');
+await next('rail gun',await E('face(()=>G.tut.wait>0,1)'));await next('boost',await E('(()=>{to(420,-60,()=>G.me.b.vf>5&&Math.abs(G.me.b.p.z)<200,{t:4});for(let i=0;i<900&&!G.tut.wait;i++){const m=G.me.b,z=m.p.z>55?-70:m.p.z<-65?70:window.gz||-70;window.gz=z;let e=Math.atan2(440-m.p.x,z-m.p.z)-m.yaw;while(e>3.14)e-=6.283;while(e<-3.14)e+=6.283;P.axes[0]=Math.max(-1,Math.min(1,-e*2));set(7,1);set(2,1);run(1)}return G.tut.wait>0})()'));await pic('9');
+ok('special is ready',await E('G.me.sp===1'));await E('tap(4)');await E('run(90)');ok('ends with You are ready',await E('!document.getElementById("tdone").classList.contains("hide")'));await pic('done');
+await E('tap(13);tap(0);run(10)');ok('keep practicing opens every weapon',await E('G.tut.done&&!document.getElementById("hud").classList.contains("hide")&&document.getElementById("tdone").classList.contains("hide")'));await E('run(30)');await pic('free');
+await E('tap(9)');ok('pause offers to leave the range',/range/.test(await E('document.getElementById("leave").textContent')));await E('document.getElementById("leave").click();run(5)');ok('back on the title screen, range gone',await E('!document.getElementById("front").classList.contains("hide")&&!G.tut&&!G.me&&G.bots'));
+await E('tap(0);tap(0);run(60)');ok('a normal match still starts with eight',await E('G.list.length===8&&G.me.b.p.x<200&&G.left>250'));ok('no errors',!p.errs.length,p.errs.slice(0,2));console.log(bad?bad+' failed':'all passed');await b.close();srv.close();process.exit(bad?1:0);
