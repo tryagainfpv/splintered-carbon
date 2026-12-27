@@ -28,9 +28,9 @@ export class Post{
     this.g=[0,1,2,3].map(()=>[0,1].map(()=>new THREE.WebGLRenderTarget(4,4,{type:H,depthBuffer:false})));
     this.bright=pass('uniform sampler2D t;void main(){vec3 c=min(texture2D(t,u).rgb,vec3(12.));float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(1.05,2.2,l),1.);}',{t:T()});
     this.blur=pass('uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,u).rgb*.227;c+=(texture2D(t,u+d*1.385).rgb+texture2D(t,u-d*1.385).rgb)*.316;c+=(texture2D(t,u+d*3.231).rgb+texture2D(t,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}',{t:T(),d:{value:new THREE.Vector2}});
-    this.out=pass(`uniform sampler2D t,z,g0,g1,g2,g3;uniform vec2 px;uniform float near,far,hurt,time,flash;uniform vec4 sh[3];uniform vec3 ink;
+    this.out=pass(`uniform sampler2D t,z,g0,g1,g2,g3;uniform vec2 px;uniform float near,far,hurt,time,flash,zap;uniform vec4 sh[3];uniform vec3 ink;
      float D(vec2 p){float d=texture2D(z,p).r;return near*far/(far-d*(far-near));}
-     void main(){vec2 p=u;float asp=px.y/px.x;for(int i=0;i<3;i++){vec2 q=(u-sh[i].xy)*vec2(asp,1.);float l=length(q),k=(l-sh[i].z)/.06;p-=normalize(q+1e-5)/vec2(asp,1.)*exp(-k*k)*sh[i].w;}
+     void main(){vec2 p=u;if(zap>.01){float ro=floor(u.y*46.+floor(time*24.)*7.);p.x+=(fract(sin(ro*91.7)*4375.5)-.5)*zap*.05*step(.72,fract(sin(ro*17.3)*913.1));}float asp=px.y/px.x;for(int i=0;i<3;i++){vec2 q=(u-sh[i].xy)*vec2(asp,1.);float l=length(q),k=(l-sh[i].z)/.06;p-=normalize(q+1e-5)/vec2(asp,1.)*exp(-k*k)*sh[i].w;}
       vec3 c=texture2D(t,p).rgb;float d=D(p);vec2 w=px*mix(1.35,.8,smoothstep(20.,90.,d));
       float a=D(p+vec2(w.x,0.)),b=D(p-vec2(w.x,0.)),e=D(p+vec2(0.,w.y)),f=D(p-vec2(0.,w.y));
       // creases: how far the middle is off the line between its neighbours. Edges: a jump in depth
@@ -38,9 +38,9 @@ export class Post{
       float l=max(c.r,max(c.g,c.b));line*=1.-smoothstep(1.1,2.4,l);c=mix(c,ink,line*.88);
       c+=texture2D(g0,p).rgb*.34+texture2D(g1,p).rgb*.26+texture2D(g2,p).rgb*.18+texture2D(g3,p).rgb*.13;c+=flash*vec3(1.,.82,.6);
       c*=1.12;c=c/(1.+max(max(c.r,c.g),c.b)*.22);float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.18);c=mix(c,c*vec3(.80,.86,1.16),(1.-smoothstep(0.,.35,g))*.55);
-      vec2 v=u-.5;float vg=dot(v,v);c*=1.-vg*.55;c=mix(c,vec3(.75,.03,.05),hurt*smoothstep(.10,.5,vg));
+      vec2 v=u-.5;float vg=dot(v,v);c*=1.-vg*.55;c=mix(c,vec3(.75,.03,.05),hurt*smoothstep(.10,.5,vg));if(zap>.01)c+=vec3(.10,.30,.42)*zap*(.5+.5*step(.5,fract(gl_FragCoord.y*.25)))*(.3+vg*2.);
       c=pow(clamp(c,0.,1.),vec3(1./2.2));c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9,78.2)))*43758.5)-.5)/160.;gl_FragColor=vec4(c,1.);}`,
-      {t:T(),z:T(),g0:T(),g1:T(),g2:T(),g3:T(),px:{value:new THREE.Vector2},near:{value:.1},far:{value:900},hurt:{value:0},time:{value:0},flash:{value:0},sh:{value:[0,1,2].map(()=>new THREE.Vector4(9,9,9,0))},ink:{value:new THREE.Color('#0b070d')}});
+      {t:T(),z:T(),g0:T(),g1:T(),g2:T(),g3:T(),px:{value:new THREE.Vector2},near:{value:.1},far:{value:900},hurt:{value:0},time:{value:0},flash:{value:0},zap:{value:0},sh:{value:[0,1,2].map(()=>new THREE.Vector4(9,9,9,0))},ink:{value:new THREE.Color('#0b070d')}});
   }
   size(w,h){this.main.setSize(w,h);this.g.forEach((p,i)=>p.forEach(t=>t.setSize(Math.max(2,w>>(i+2)),Math.max(2,h>>(i+2)))));this.out.uniforms.px.value.set(1/w,1/h)}
   draw(m,to){quad.material=m;this.r.setRenderTarget(to);this.r.render(quad,cam0)}

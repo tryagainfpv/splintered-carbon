@@ -70,6 +70,8 @@ export class Vehicle{
       this.tip=0}
     else{ // in the air, or on its side: roll back onto the wheels
       const k=on?0:1;t3.crossVectors(up,t1.set(0,1,0));this.w.addScaledVector(t3,(3.2*k+(up.y<.35?9:0))*DT);this.w.multiplyScalar(1-1.1*DT);this.w.y+=this.ctl.steer*1.5*k*DT;this.tip=up.y<.35?(this.tip||0)+DT:0}
+    // hills: the engine carries most of the climb, so nothing stalls half way up a ramp
+    if(on>1&&f.y>.05&&this.ctl.throttle>.15&&this.ctl.brake<.1)this.v.addScaledVector(f,G*f.y*.8*Math.min(1,this.ctl.throttle*2)*DT);
     if(this.turbo&&vf>-2&&on)this.v.addScaledVector(f,15*DT*clamp(1.35-vf/(this.spec.vmax+14),0,1))}
   shift(d){if(this.shiftT)return;
     // by hand: first down to reverse once nearly stopped, and one up from reverse is first

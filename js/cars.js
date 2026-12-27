@@ -75,6 +75,10 @@ function boltOn(c){
     const y=1.0;k.both(q=>{k.box(.98,.62,.07,'#6b4a3a',q*.47,.68,F+.34,.12,q*.42);k.bar([q*.92,.5,F+.05],[q*.92,1.55,F-.1],.05,dark);k.bar([q*.92,1.55,F-.1],[q*.80,s.roof+.06,s.at],.05,dark);k.bar([q*.80,s.roof+.06,s.at],[q*.80,s.roof+.06,R+.5],.05,dark);for(let i=0;i<4;i++)k.tube(.07+.012*i,.7+i*.16,'#8d8474',q*(.26+i*.17),s.roof-.1+i*.08,R+.02,.12,0,0,9,.1+.012*i);for(let i=0;i<6;i++)k.box(.05,.09,.03,steel,q*(W+.06),1.05-Math.sin(i/5*3.14)*.16,-.75+i*.3,0,i%2*1.57,0);k.spike(.09,.42,'#cfc3a6',q*.75,1.62,F-.05,.5,0,q*-.3);k.box(.05,.4,1.3,'#54433a',q*(W+.04),.74,0)});
     k.box(.16,.62,.12,'#4a352b',0,.68,F+.55);for(let i=-3;i<=3;i++)k.bar([i*.2,1.34,1.12],[i*.18,s.roof-.08,s.at+.06],.018,dark);k.box(1.2,.05,.05,dark,0,s.roof+.12,s.at).both(q=>k.tube(.13,.1,gl,q*.42,s.roof+.24,s.at+.02,Math.PI/2,0,0,12))}
   return k.build()}
+let ramG=null,hotG=null;
+function ramParts(){if(ramG)return ramG;const k=new Kit,s='#8d8a90';k.box(1.72,.46,.26,s,0,0,.42).box(1.86,.14,.34,'#5a5760',0,.24,.42).box(1.86,.14,.34,'#5a5760',0,-.24,.42);
+  k.both(q=>{k.tube(.085,.9,'#c9c4ba',q*.52,0,-.05).tube(.13,.34,'#33313a',q*.52,0,-.36);k.box(.34,.62,.3,'#5a5760',q*.86,0,.40,0,q*-.35);for(let i=0;i<2;i++)k.box(.1,.44,.05,'#e0a12e',q*(.24+i*.34),0,.57,0,0,q*.6)});
+  for(let i=-3;i<=3;i++)k.tube(.055,.08,'#c9c4ba',i*.25,.24,.60).tube(.055,.08,'#c9c4ba',i*.25,-.24,.60);for(let i=-1;i<=1;i++)k.add(new THREE.ConeGeometry(.17,.42,4),'#b9b3aa',i*.56,0,.74,Math.PI/2,.0,0);return ramG=k.build()}
 const cache={};
 function parts(c){if(cache[c.key])return cache[c.key];const m=MODELS[c.mesh],pal=m.s.pal,rgb=q=>{const p=pal[q];if(Array.isArray(p))return p[0]>1.01||p[1]>1.01?p:p.map(v=>Math.pow(v,2.2)*.85);return p==='base'?lin(c.paint[0]).toArray():lin(p==='a'?c.paint[1]:c.paint[2]).toArray()};
   const trim=[];for(const n in m.g)if(!['B','GL','WHEEL'].includes(n)){const g=geo(m,n,rgb).toNonIndexed();trim.push(g)}trim.push(boltOn(c));
@@ -95,6 +99,9 @@ export class CarModel{
   pose(b,dt,firing){this.root.position.copy(b.p);this.root.quaternion.copy(b.q);
     this.wheels.forEach((w,i)=>{w.a.position.y=this.c.R+b.susp[i];w.a.rotation.y=i<2?b.st:0;w.b.rotation.x=b.rot[i]});
     this.gs+=((firing?34:0)-this.gs)*Math.min(1,dt*7);for(const[i,g]of this.guns.entries()){g.b.rotation.z+=this.gs*dt*g.q;this.kick[i]*=Math.exp(-dt*16);g.o.position.z=this.c.mg[2]-this.kick[i]}}
+  // the battering ram, shot out on its pistons. k: 0 away, 1 out. hot: boosting, ready to hit
+  ram(k,hot){if(k<=0){if(this.rm)this.rm.visible=false;return}if(!this.rm){const o=this.rm=new THREE.Group,h=new THREE.Mesh(ramParts(),TM);h.castShadow=true;h.scale.set(this.c.W/.9,this.c.W>.9||this.c.R>.38?1.2:1,1);this.ho=new THREE.Mesh(hotG||(hotG=new THREE.BoxGeometry(1.5,.09,.06)),new THREE.MeshBasicMaterial({color:'#ff6a20'}));this.ho.position.set(0,0,.66);o.add(h,this.ho);this.tilt.add(o)}
+    this.rm.visible=this.ghost===1;this.rm.position.set(0,this.c.R>.38?.78:.52,this.c.zF-.35+.55*k);this.ho.material.color.set(hot?'#ffd890':'#ff5a1c').multiplyScalar(hot?6:1.6)}
   // see-through, for Vanish. 1 is solid
   fade(a){if(a===this.ghost)return;const was=this.ghost<1;this.ghost=a;if(a<1){if(!was){this.gx=new THREE.MeshBasicMaterial({color:'#9a8cff',transparent:true,opacity:.1,depthWrite:false,blending:THREE.AdditiveBlending});this.meshes.forEach(m=>{m.userData.m=m.material;m.material=this.gx;m.castShadow=false})}this.gx.opacity=a}else if(was){this.meshes.forEach(m=>{m.material=m.userData.m;m.castShadow=true});this.gx.dispose()}}
   dispose(){this.root.parent?.remove(this.root);this.bm.dispose()}

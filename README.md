@@ -8,7 +8,7 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 
 - **Play from one file:** open `dist/Splintered-Carbon.html`.
 - **Play from source:** `npm start`, then http://localhost:8080. The folder also works on GitHub Pages as it is.
-- **Test:** `npm i`, then `node tests/play.mjs`, `node tests/peer.mjs`, `node tests/pad.mjs`, `node --import ./tests/three-hook.mjs tests/drive.mjs`.
+- **Test:** `npm i`, then `node tests/play.mjs`, `node tests/peer.mjs`, `node tests/pad.mjs`, `node tests/arms.mjs`, `node --import ./tests/three-hook.mjs tests/drive.mjs` (and `ramps.mjs`).
 - **Rebuild the single file:** `npm run build`.
 
 ## Controls
@@ -24,6 +24,22 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 | Special attack | F | LB |
 | Camera, look behind | C, V | View, R3 |
 | Pause | Esc | Menu |
+
+## Weapons
+
+Guns never run dry, but they overheat. Everything else comes from pickups, and each pickup turns into something different when it comes back.
+
+| Weapon | What it does |
+|---|---|
+| Heat seekers | Chase a target. A hard slide shakes them |
+| Flamethrower | Short range, high damage |
+| Blast rounds | Explosive bullets for eight seconds |
+| Rail gun | Charges, then goes through everyone in line |
+| Mines | Dropped behind you |
+| EMP | Weapons and special down for eight seconds, armor halved |
+| Acid spray | Light damage that sticks for a few seconds |
+| Javelin | Goes up, then you fly it down with either stick |
+| Battering ram | Seven seconds. Boost into someone to launch them |
 
 ## Multiplayer
 

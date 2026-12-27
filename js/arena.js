@@ -112,8 +112,8 @@ export function ray(ax,ay,az,bx,by,bz){
 export const clear=(a,b,h=1)=>ray(a.x,a.y+h,a.z,b.x,b.y+h,b.z)>=1;
 
 // ---- where things appear
-export const pads=[['rail',0,0],['heal',0,22],['ammo',-25,17],['fire',25,-17],['seek',44,-44],['seek',-60,-50],['mine',-31,-59],['ammo',1,-60],['heal',15,-75],['fire',29,-66],['seek',72,-20],['turbo',72,20],['rail',66,63],['heal',62,40],['seek',0,60],['fire',-16,70],['ammo',16,66],['rail',-6,72,20],['mine',-46,52],['heal',-80,-6],['seek',-80,8],['turbo',-62,-10],['ammo',-66,42],['mine',48,2],['turbo',10,46],['turbo',-10,-52],['seek',90,-8],['heal',84,-62],['fire',-88,-44],['armor',-24,-28],['armor',46,14],['armor',-42,80],['armor',88,-40],['armor',0,-6,8],['heal',-44,-20],['heal',34,58],['heal',-92,16]]
-  .map(([k,x,z,y],i)=>({i,k,x,z,y:ground(x,z,y||(k==='rail'||y===8||x===72||x===-80||x===66?8:1)),back:0}));
+export const pads=[['rail',0,0],['heal',0,22],['ammo',-25,17],['fire',25,-17],['seek',44,-44],['seek',-60,-50],['mine',-31,-59],['acid',1,-60],['heal',15,-75],['fire',29,-66],['emp',72,-20],['turbo',72,20],['jav',66,63],['heal',62,40],['seek',0,60],['fire',-16,70],['bash',16,66],['rail',-6,72,20],['acid',-46,52],['heal',-80,-6],['emp',-80,8],['turbo',-62,-10],['jav',-66,42],['bash',48,2],['turbo',10,46],['turbo',-10,-52],['seek',90,-8],['heal',84,-62],['acid',-88,-44],['armor',-24,-28],['armor',46,14],['armor',-42,80],['armor',88,-40],['armor',0,-6,8],['heal',-44,-20],['heal',34,58],['heal',-92,16]]
+  .map(([k,x,z,y],i)=>({i,k,k0:k,x,z,y:ground(x,z,y||(k==='rail'||y===8||x===72||x===-80||x===66?8:1)),back:0}));
 export const spawns=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2,r=[88,74,90,80][i%4];let x=Math.cos(a)*r,z=Math.sin(a)*r;let best=[1e9,x,z];for(let k=0;k<200;k++){const q=k*.35,X=x+Math.cos(k*2.4)*q*.35,Z=z+Math.sin(k*2.4)*q*.35;if(edge(X,Z)>98)continue;let bad=0;push(X,floor(X,Z),Z,4,.5,3,()=>bad++);if(!bad&&ground(X,Z,3)<=floor(X,Z)+.1){best=[0,X,Z];break}}if(!best[0])spawns.push({x:best[1],z:best[2],yaw:Math.atan2(-best[1],-best[2])})}
 
 // ---- finding a way around at ground level, for the bots
