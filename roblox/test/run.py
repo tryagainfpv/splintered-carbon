@@ -1,6 +1,6 @@
 # One file for the plain Luau runner: the stand-in, every module, then the game and a script of what to press and when to look
 import json,base64,zstandard,subprocess,sys,re
-P=json.load(open('out/pack.json'));raw=open('out/pack.bin','rb').read();D=zstandard.ZstdDecompressor();R=[];L=[]
+P=json.load(open('out/pack2.json'));raw=open('out/pack2.bin','rb').read();D=zstandard.ZstdDecompressor();R=[];L=[]
 for m in P['items']:
     b=D.decompress(raw[m['off']:m['off']+m['len']]);assert len(b)==m['raw'];L.append(m['raw']);R.append(str(m['raw']) if m['kind']=='tex' else '"'+base64.b64encode(b).decode()+'"')
 o=['--!native\n--!optimize 2\nlocal PACK_LEN=%d\nlocal RAW={%s}\nlocal RAWLEN={%s}\nlocal MOD={}\n'%(len(raw),','.join(R),','.join(map(str,L)))]

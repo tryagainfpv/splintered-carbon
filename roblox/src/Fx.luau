@@ -23,7 +23,7 @@ local AWAY = CFrame.new(0, -4000, 0)
 local SOOT, SMOKE, DUST, PALE, CARBON, EMBER = { 0.075, 0.062, 0.078 }, { 0.21, 0.18, 0.21 }, { 0.60, 0.40, 0.36 }, { 0.55, 0.49, 0.50 }, { 0.03, 0.03, 0.036 }, { 0.9, 0.3, 0.08 }
 local HOT, WHITE, EMB, TRACE = Color3.fromRGB(255, 190, 80), Color3.fromRGB(255, 245, 210), Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 215, 120)
 
-type Puff = { p: vector, v: vector, r: number, g: number, L: number, t: number, h: number, k: number, c: { number }, up: number, d: number, s: number, part: any, stage: number, kind: number, tr: number, hole: number }
+type Puff = { p: vector, v: vector, r: number, g: number, L: number, t: number, h: number, k: number, c: { number }, up: number, d: number, s: number, part: any, stage: number, kind: number, tr: number, z: number, hole: number }
 type Spark = { p: vector, v: vector, L: number, t: number, g: number, len: number, w: number, bounce: boolean, part: any }
 type Shard = { p: vector, v: vector, q: CFrame, w: Vector3, ws: number, t: number, L: number, part: any, trail: boolean, tt: number, s: number }
 
@@ -59,10 +59,10 @@ function Fx.new(folder: any, made: { any }): any
 		return L
 	end
 	for stage = 1, 3 do
-		for v = 1, 4 do
+		for v = 1, 8 do
 			local first = self.pool[stage][v][1]
 			local size = first.Size
-			local L = many(first, if stage == 1 then 44 else 20)
+			local L = many(first, if v > 4 then (if stage == 1 then 14 else 8) elseif stage == 1 then 24 else 14)
 			for _, q in L do
 				self.size[q] = size
 				q.Transparency = 1
@@ -95,26 +95,20 @@ function Fx.new(folder: any, made: { any }): any
 	self.scorch.part.Color = Color3.fromRGB(38, 28, 40)
 	self.scorchSize = self.scorch.part.Size
 	self.marks, self.mi = many(self.scorch.part, 14), 0
-	self.lights = {}
-	for i = 1, 3 do
-		local a: any = neon("Part", 1, Vector3.new(0.1, 0.1, 0.1))[1]
-		a.Transparency = 1
-		local l = Instance.new("PointLight")
-		l.Range = 60
-		l.Brightness = 0
-		l.Shadows = false
-		l.Parent = a
-		self.lights[i] = { a = a, l = l, t = 9, d = 1, k = 0 }
+	-- firelight on the ground: a patch of glow. Roblox's own lights would have to work the whole arena out again
+	self.flares = many(self.scorch.part, 6)
+	for _, q in self.flares do
+		q.Material = Enum.Material.Neon
 	end
 	self.tint = {}
 	return self
 end
 
 function Fx.puff(self: any, p: vector, v: vector, o: any)
-	if #self.P >= 170 then
+	if #self.P >= 130 then
 		self:drop(1)
 	end
-	table.insert(self.P, { p = p, v = v, r = o.r, g = o.grow or 1.8, L = o.life, t = -(o.delay or 0), h = o.heat or 0, k = o.cool or 3, c = o.col or SMOKE, up = o.rise or 1.4, d = o.drag or 2.2, s = random(), part = nil, stage = -1, kind = random(1, 4), tr = -1, hole = o.hole or 0.45 })
+	table.insert(self.P, { p = p, v = v, r = o.r, g = o.grow or 1.8, L = o.life, t = -(o.delay or 0), h = o.heat or 0, k = o.cool or 3, c = o.col or SMOKE, up = o.rise or 1.4, d = o.drag or 2.2, s = random(), part = nil, stage = -1, kind = random(1, 4) + (if o.r * (1 + (o.grow or 1.8)) < 1 then 4 else 0), tr = -1, z = 0, hole = o.hole or 0.45 })
 end
 function Fx.free(self: any, q: Puff)
 	if q.part then
@@ -182,16 +176,22 @@ function Fx.ringOut(self: any, p: vector, r: number, life: number, col: Color3)
 		q.CFrame = CFrame.new((p + vec(0, 0.12, 0)) * S :: any)
 	end)
 end
-function Fx.light(self: any, p: vector, k: number, d: number, col: Color3)
-	local best = self.lights[1]
-	for _, l in self.lights do
-		if l.l.Brightness < best.l.Brightness then
-			best = l
-		end
+function Fx.flare(self: any, p: vector, r: number, life: number, col: Color3)
+	local nx, ny, nz = Arena.normal(p.x, p.z, p.y + 0.1)
+	if ny < 0.6 then
+		return
 	end
-	best.a.CFrame = CFrame.new(p * S :: any)
-	best.l.Color = col
-	best.k, best.d, best.t = k, d, 0
+	local up = vec(nx, ny, nz)
+	local side = vector.normalize(vector.cross(up, vec(0, 0, 1)))
+	local at = CFrame.fromMatrix((p + up * 0.05) * S :: any, side :: any, up :: any) * CFrame.Angles(0, rand(0, 6), 0)
+	self:glow(self.flares, life, function(q: any, t: number)
+		q.Color = col
+		q.Transparency = 0.45 + 0.5 * floor(t * 5) / 5
+		if t == 0 then
+			q.Size = Vector3.new(self.scorchSize.X * r, 0.05, self.scorchSize.Z * r)
+		end
+		q.CFrame = at
+	end)
 end
 function Fx.mark(self: any, p: vector, r: number)
 	self.mi = self.mi % #self.marks + 1
@@ -221,7 +221,9 @@ function Fx.explode(self: any, p: vector, s: number)
 	local low = p.y - g < 2.5 * s
 	self:starburst(p + vec(0, 0.4 * s, 0), 4.2 * s, 0.10, Color3.fromRGB(255, 244, 214))
 	self:starburst(p + vec(0, 0.4 * s, 0), 2.4 * s, 0.17, Color3.fromRGB(255, 176, 74))
-	self:light(p + vec(0, 1.6 * s, 0), 9 * min(3, s), 0.5, Color3.fromRGB(255, 138, 58))
+	if low then
+		self:flare(vec(p.x, g, p.z), 8 * s, 0.4, Color3.fromRGB(255, 138, 58))
+	end
 	self:jolt(p, 0.55 * s)
 	if mag(self.eye - p) < 16 then
 		self.flash = max(self.flash, 0.16 * s)
@@ -336,7 +338,7 @@ function Fx.step(self: any, dt: number)
 			if n > 0 then
 				q.part = L[n]
 				L[n] = nil
-				q.tr = -1
+				q.tr, q.z = -1, 0
 				if stage == 0 then
 					local c = self.tint[q.c]
 					if not c then
@@ -352,12 +354,17 @@ function Fx.step(self: any, dt: number)
 		if q.part then
 			-- it thins out in steps, never smoothly
 			local gone = clamp((t - q.hole) / (1 - q.hole), 0, 1)
-			local tr = if stage > 0 then 0 else (if q.c == DUST then 0.35 else 0) + (if gone > 0.8 then 0.62 elseif gone > 0.55 then 0.42 elseif gone > 0.3 then 0.2 else 0)
+			local tr = if stage > 0 then 0 else (if q.c == DUST then 0.35 + (if gone > 0.55 then 0.35 else 0) elseif gone > 0.7 then 0.5 else 0)
 			if tr ~= q.tr then
 				q.tr = tr
 				q.part.Transparency = tr
 			end
-			q.part.Size = self.size[q.part] * (r * (1 - 0.35 * gone * gone))
+			-- giving a part a new size is dear in Roblox, moving it is cheap: so it grows in small steps
+			local z = r * (1 - (if q.c == DUST then 0.35 else 0.85) * gone * gone)
+			if math.abs(z - q.z) > q.z * 0.05 then
+				q.z = z
+				q.part.Size = self.size[q.part] * z
+			end
 			place(q.part, CFrame.new(q.p * S :: any))
 		end
 	end
@@ -402,7 +409,7 @@ function Fx.step(self: any, dt: number)
 		if q.trail then
 			q.tt -= dt
 			if q.tt < 0 then
-				q.tt = 0.04
+				q.tt = 0.06
 				local h = 1 - q.t / q.L
 				self:puff(q.p, vec(0, 0, 0), { r = (0.05 + 0.15 * h) * max(0.6, q.s * 4), grow = 1.5, life = 0.22 + 0.42 * h, heat = h, cool = 3.6, rise = 1.4, col = SOOT, hole = 0.2 })
 			end
@@ -420,10 +427,6 @@ function Fx.step(self: any, dt: number)
 		else
 			g.f(g.q, g.t / g.L)
 		end
-	end
-	for _, l in self.lights do
-		l.t += dt
-		l.l.Brightness = l.k * max(0, 1 - l.t / l.d) ^ 2
 	end
 	self.shake *= exp(-5 * dt)
 	self.flash *= exp(-14 * dt)

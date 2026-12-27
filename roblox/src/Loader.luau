@@ -146,7 +146,6 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		breathe()
 	end
 
-	-- live: keep it editable, so that its colours can change. nil if there is no room for that
 	local kept: { [any]: any } = {}
 	local function place(it: any, content: any): any
 		local part: any = AssetService:CreateMeshPartAsync(content, OPTIONS)
@@ -160,8 +159,8 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		end
 		return part
 	end
-	local function build(it: any, live: boolean?): Made?
-		if not live and kept[it] then
+	local function build(it: any): Made
+		if kept[it] then
 			local m = table.clone(kept[it])
 			m.part = place(it, m.content)
 			return m
@@ -169,11 +168,8 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		local raw, k = raws[it], S / it.scale
 		local m = slot(function()
 			return AssetService:CreateEditableMesh()
-		end, if live then 6 else 60)
+		end, 60)
 		if not m then
-			if live then
-				return nil
-			end
 			error("Roblox had no room for a mesh (" .. it.group .. " " .. it.name .. ")")
 		end
 		local V, nv = table.create(it.nv), it.nv
@@ -205,7 +201,6 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		else
 			-- a colour of its own for each face: plain ones, or a paint and a direction to be lit
 			local wide = if it.kind == "col" then 3 else 2
-			local wheel = it.kind == "key" and string.sub(it.name, 1, 4) ~= "body"
 			for c = 0, it.nc - 1 do
 				local a = o + c * wide
 				if wide == 3 then
@@ -213,7 +208,7 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 				else
 					local key = { buffer.readu8(raw, a), buffer.readu8(raw, a + 1) }
 					keys[c + 1] = key
-					ids[c + 1] = m:AddColor(if wheel then Look.wheel(Pack.cars[it.group].pal, key) else Look.still(Pack.cars[it.group].pal, key), 1)
+					ids[c + 1] = m:AddColor(if it.dir then Look.full(Pack.cars[it.group].pal, key[1]) else Look.wheel(Pack.cars[it.group].pal, key), 1)
 				end
 			end
 			o += it.nc * wide
@@ -228,18 +223,34 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 				end
 			end
 		end
-		local content = if live then Content.fromObject(m) else freeze(m, "a mesh")
+		local content = freeze(m, "a mesh")
 		local part = place(it, content)
 		last = os.clock() - 1
 		breathe()
 		local out: Made = { content = content, name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it, ids = ids, keys = keys }
-		if not live then
-			kept[it] = out
-		end
+		kept[it] = out
 		return out
 	end
 	Loader.build = build
 
+	-- one piece of a car's body: every face in it looks nearly the same way, so the light on it is one tint
+	local tints: { [any]: { Color3 } } = {}
+	function Loader.piece(it: any): any
+		local m = build(it)
+		if not tints[it] then
+			local raw = raws[it]
+			local ko = it.nv * 6
+			local to = ko + it.nc * 2
+			to += to % 2
+			local count: { [number]: number } = {}
+			for t = 0, it.nt - 1 do
+				local q = buffer.readu8(raw, ko + buffer.readu16(raw, to + t * 8 + 6) * 2)
+				count[q] = (count[q] or 0) + 1
+			end
+			tints[it] = Look.tints(Pack.cars[it.group].pal, count)
+		end
+		return { part = m.part, c = m.c, dir = it.dir + 1, tint = tints[it] }
+	end
 	-- the arena and everything there is one of. Cars are built when they are wanted
 	local plans: { [string]: { any } } = {}
 	local jobs = {}
@@ -255,7 +266,7 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		end
 	end
 	for i, it in jobs do
-		table.insert(made, build(it) :: Made)
+		table.insert(made, build(it))
 		progress(0.45 + 0.4 * i / #jobs, "Building the plant")
 	end
 	return made, plans

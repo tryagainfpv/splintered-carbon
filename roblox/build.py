@@ -1,7 +1,7 @@
 # Puts everything into one place file that Studio opens
 import json,base64,re,sys
 from xml.sax.saxutils import escape
-P=json.load(open('out/pack.json'));b64=base64.b64encode(open('out/pack.bin','rb').read()).decode();N=180000;chunks=[b64[i:i+N] for i in range(0,len(b64),N)]
+P=json.load(open('out/pack2.json'));b64=base64.b64encode(open('out/pack2.bin','rb').read()).decode();N=180000;chunks=[b64[i:i+N] for i in range(0,len(b64),N)]
 def lua(v):
     if v is None:return 'nil'
     if isinstance(v,bool):return str(v).lower()

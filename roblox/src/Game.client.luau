@@ -186,17 +186,24 @@ local okay, failure = xpcall(function()
 	local shadowSize = fx.shadow.part.Size
 	local function model(key: string): any
 		local plan, info = plans[key], Pack.cars[key]
-		local M: any = { body = {}, wheels = {}, back = {}, all = {}, info = info, spin = {}, turn = 0, wait = {} }
+		local M: any = { body = {}, wheels = {}, back = {}, all = {}, info = info, spin = {}, turn = 0, far = false }
+		-- close by: every detail. Far off, where a car covers a few dots: six pieces and simple wheels
+		local pieces: { [string]: { any } } = { near = {}, far = {} }
+		M.near, M.away = {}, {}
 		local wheelParts = {}
 		for _, it in plan do
+			if it.dir then
+				local q = Loader.piece(it)
+				table.insert(pieces[it.name], q)
+				table.insert(M.all, q.part)
+				table.insert(if it.name == "near" then M.near else M.away, { q.part, CFrame.new(q.c * S) })
+				q.part.Parent = world
+				continue
+			end
 			local m = Loader.build(it)
-			if it.name == "body" then
-				local slot = { m.part, CFrame.new(m.c * S) }
-				table.insert(M.body, slot)
-				table.insert(M.wait, { it = it, slot = slot, at = #M.all + 1 })
-			elseif it.name == "ink" then
+			if it.name == "ink" then
 				m.part.Color = Color3.fromRGB(11, 7, 13)
-				table.insert(M.body, { m.part, CFrame.new(m.c * S) })
+				table.insert(M.near, { m.part, CFrame.new(m.c * S) })
 			elseif it.name == "glow" then
 				m.part.Material = Enum.Material.Neon
 				if it.back == 1 then
@@ -208,40 +215,32 @@ local okay, failure = xpcall(function()
 				table.insert(M.spin, { m.part, CFrame.new(at[1] * S, at[2] * S, at[3] * S), CFrame.new(m.c * S) })
 			else
 				wheelParts[it.name] = m
+				continue
 			end
 			table.insert(M.all, m.part)
 			m.part.Parent = world
 		end
 		for i = 1, 4 do
-			local m = wheelParts[if i < 3 then "wheelF" else "wheelR"]
-			local q = if i % 2 == 1 then m.part else Loader.copy(m)
-			q.Parent = world
-			if i % 2 == 0 then
+			local W: { any } = { nil, info.wheels[i], nil, nil, nil }
+			for k, n in { "", "far" } do
+				local m = wheelParts[(if i < 3 then "wheelF" else "wheelR") .. n]
+				local q = if i % 2 == 1 then m.part else Loader.copy(m)
+				q.CFrame = CFrame.new(0, -4000, 0)
+				q.Parent = world
 				table.insert(M.all, q)
+				W[if k == 1 then 1 else 4] = q
+				W[if k == 1 then 3 else 5] = CFrame.Angles(0, info.turn[i], 0) * CFrame.new(m.c * S)
 			end
-			M.wheels[i] = { q, info.wheels[i], CFrame.Angles(0, info.turn[i], 0) * CFrame.new(m.c * S) }
+			M.wheels[i] = W
 		end
 		local sh = Loader.copy(fx.shadow)
 		sh.Color, sh.Transparency, sh.Parent = Color3.fromRGB(52, 30, 58), 0.3, world
 		M.shadow = sh
-		M.paint = function() end
-		-- once everything else is built: swap the body for one whose light can move, if there is room
-		function M.wake()
-			local paint = {}
-			for _, q in M.wait do
-				local m = Loader.build(q.it, true)
-				if m then
-					local old = q.slot[1]
-					m.part.Transparency, m.part.Parent = old.Transparency, world
-					q.slot[1], M.all[q.at] = m.part, m.part
-					old:Destroy()
-					table.insert(paint, { mesh = m.mesh, ids = m.ids, keys = m.keys })
-				end
+		M.paint, M.paintFar = Look.painter(pieces.near), Look.painter(pieces.far)
+		for _, L in { M.near, M.away } do
+			for _, q in L do
+				q[1].CFrame = CFrame.new(0, -4000, 0)
 			end
-			if #paint > 0 then
-				M.paint = Look.painter(info.pal, paint)
-			end
-			return #paint == #M.wait
 		end
 		function M.show(on: boolean)
 			for _, q in M.all do
@@ -255,18 +254,36 @@ local okay, failure = xpcall(function()
 		return M
 	end
 	local dark = 0
+	local cam: any = workspace.CurrentCamera
 	local function pose(f: any, dt: number, parts: { any }, frames: { CFrame })
 		local M, b, s = f.m, f.b, f.spec
 		local cf = CFrame.fromMatrix(b.p * S, b.l, b.u, b.f)
 		f.cf = cf
-		for _, q in M.body do
-			table.insert(parts, q[1])
-			table.insert(frames, cf * q[2])
+		-- which of the two is it? What is put away stays put away and costs nothing
+		local D = mag(b.p - fx.eye) * (cam.FieldOfView / 70)
+		local far = D > (if M.far then 40 else 46)
+		if far ~= M.far then
+			M.far = far
+			local off = CFrame.new(0, -4000, 0)
+			for _, q in if far then M.near else M.away do
+				table.insert(parts, q[1])
+				table.insert(frames, off)
+			end
+			for _, q in M.wheels do
+				table.insert(parts, q[if far then 1 else 4])
+				table.insert(frames, off)
+			end
+		end
+		for _, L in { M.body, if far then M.away else M.near } do
+			for _, q in L do
+				table.insert(parts, q[1])
+				table.insert(frames, cf * q[2])
+			end
 		end
 		for i, q in M.wheels do
 			local w, at = b.wheels[i], q[2]
-			table.insert(parts, q[1])
-			table.insert(frames, cf * CFrame.new(at[1] * S, ((if i > 2 then s.Rr else s.R) + w.u) * S, at[3] * S) * CFrame.Angles(0, if i < 3 then b.st else 0, 0) * CFrame.Angles(w.rot % (2 * pi), 0, 0) * q[3])
+			table.insert(parts, q[if far then 4 else 1])
+			table.insert(frames, cf * CFrame.new(at[1] * S, ((if i > 2 then s.Rr else s.R) + w.u) * S, at[3] * S) * CFrame.Angles(0, if i < 3 then b.st else 0, 0) * CFrame.Angles(w.rot % (2 * pi), 0, 0) * q[if far then 5 else 3])
 		end
 		M.turn += (if f.gun then 34 else 0) * dt
 		for _, q in M.spin do
@@ -298,7 +315,7 @@ local okay, failure = xpcall(function()
 			table.insert(parts, M.shadow)
 			table.insert(frames, CFrame.new(0, -4000, 0))
 		end
-		M.paint(b.l, b.u, b.f, f.shade == true)
+		(if far then M.paintFar else M.paint)(b.l, b.u, b.f, f.shade == true)
 		local brake = b.brk > 0.12 and b:vf() > -0.5 or b.ctl.hand > 0.5
 		if brake ~= f.wasBrake then
 			f.wasBrake = brake
@@ -322,13 +339,6 @@ local okay, failure = xpcall(function()
 	for i, n in { "Mags", "Tin Preacher", "Skid Row" } do
 		progress(0.86 + 0.045 * i, "Rolling out the cars")
 		driver(n, "lastfare", true)
-	end
-	progress(0.98, "Lighting the cars")
-	for _, f in list do
-		if not f.m.wake() then
-			warn("Splintered Carbon: no room to light every car as it turns")
-			break
-		end
 	end
 	local function mid(f: any): vector
 		return f.b.p + vec(0, f.spec.roof * 0.5, 0)
@@ -925,7 +935,6 @@ local okay, failure = xpcall(function()
 	end
 
 	-- ------------------------------------------------------------------ the camera, as in the original
-	local cam: any = workspace.CurrentCamera
 	local shakeT, spin = 0, 0
 	local function camera(dt: number)
 		cam.CameraType = Enum.CameraType.Scriptable
@@ -1017,6 +1026,36 @@ local okay, failure = xpcall(function()
 			tags[f] = { t, box(r, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Vector2.zero, RED, 0) }
 		end
 	end
+	-- how it runs, by Roblox's own count. P hides it
+	local meter = text(hud, "", UDim2.fromOffset(28, 60), UDim2.fromOffset(420, 110), Vector2.zero, 16, BONE, LEFT)
+	meter.TextYAlignment = Enum.TextYAlignment.Top
+	local stats: any = game:GetService("Stats")
+	local mt, mn, worst, work = 0, 0, 0, 0
+	local function measure(dt: number, mine: number)
+		mt, mn, worst, work = mt + dt, mn + 1, max(worst, dt), work + mine
+		if mt < 0.5 then
+			return
+		end
+		local function ms(k: string): string
+			local ok, v = pcall(function()
+				return stats[k]
+			end)
+			return if ok and type(v) == "number" then string.format("%.1f", v * 1000) else "?"
+		end
+		local function n(k: string): string
+			local ok, v = pcall(function()
+				return stats[k]
+			end)
+			return if ok then tostring(v) else "?"
+		end
+		meter.Text = string.format("%.0f fps, slowest frame %.0f ms\ngame code %.1f ms\ndrawing: processor %s ms, graphics card %s ms\n%s draw calls, %s triangles\nP hides this", mn / mt, worst * 1000, work / mn * 1000, ms("RenderCPUFrameTime"), ms("RenderGPUFrameTime"), n("SceneDrawcallCount"), n("SceneTriangleCount"))
+		mt, mn, worst, work = 0, 0, 0, 0
+	end
+	Input.InputBegan:Connect(function(i: InputObject)
+		if i.KeyCode == Enum.KeyCode.P then
+			meter.Visible = not meter.Visible
+		end
+	end)
 	local helpT = 14
 	local function glass(dt: number)
 		local b = player.b
@@ -1072,6 +1111,7 @@ local okay, failure = xpcall(function()
 	end
 	local time = 0
 	local function frame(dt: number)
+		local began, real = os.clock(), dt
 		dt = min(dt, 0.05)
 		time += dt
 		hands(dt)
@@ -1140,6 +1180,7 @@ local okay, failure = xpcall(function()
 			end
 		end
 		glass(dt)
+		measure(real, os.clock() - began)
 	end
 	progress(1, "Ready")
 	frame(1 / 60)

@@ -65,34 +65,45 @@ local function ready(pal: any): { { Color3 } }
 	return t
 end
 
--- A painter for one car. meshes: { mesh, ids, keys } with keys[i] = { paint, direction }
-function Look.painter(pal: any, meshes: { { mesh: any, ids: { number }, keys: { { number } } } })
-	local T = ready(pal)
-	local per: { { { any } } } = table.create(#DIRS)
-	for i = 1, #DIRS do
-		per[i] = {}
+-- a paint at its brightest
+local function full(row: { Color3 }): Color3
+	local r, g, b = 0, 0, 0
+	for _, c in row do
+		r, g, b = max(r, c.R), max(g, c.G), max(b, c.B)
 	end
-	for _, m in meshes do
-		for i, k in m.keys do
-			table.insert(per[k[2] + 1], { m.mesh, m.ids[i], T[k[1] + 1] })
+	return Color3.new(r, g, b)
+end
+function Look.full(pal: any, q: number): Color3
+	return full(ready(pal)[q + 1])
+end
+-- what to tint a piece with at each step of light, so that its paints come out right. count: how much of it is which paint
+function Look.tints(pal: any, count: { [number]: number }): { Color3 }
+	local T, out = ready(pal), {}
+	for at = 1, 5 * UPS do
+		local r, g, b, wr, wg, wb = 0, 0, 0, 0, 0, 0
+		for q, n in count do
+			local c, f = T[q + 1][at], full(T[q + 1])
+			r, g, b = r + c.R * n, g + c.G * n, b + c.B * n
+			wr, wg, wb = wr + f.R * n, wg + f.G * n, wb + f.B * n
 		end
+		out[at] = Color3.new(min(1, r / max(wr, 1e-6)), min(1, g / max(wg, 1e-6)), min(1, b / max(wb, 1e-6)))
 	end
-	local was = table.create(#DIRS, -1)
+	return out
+end
+
+-- A painter for one car. pieces: { part, dir, tint }
+function Look.painter(pieces: { { part: any, dir: number, tint: { Color3 } } })
+	local was = table.create(#pieces, -1)
 	-- left, roof, nose: the car's own directions. shade: true when something stands between it and the sun
 	return function(l: vector, u: vector, f: vector, shade: boolean)
-		for i, d in DIRS do
-			local list = per[i]
-			if #list == 0 then
-				continue
-			end
+		for i, q in pieces do
+			local d = DIRS[q.dir]
 			local n = l * d.x + u * d.y + f * d.z
 			local step = if shade then 0 else min(3, floor((vector.dot(n, SUN) * 0.5 + 0.5) * 4)) + 1
 			local at = step * UPS + clamp(floor((n.y * 0.5 + 0.5) * (UPS - 1) + 0.5), 0, UPS - 1) + 1
 			if at ~= was[i] then
 				was[i] = at
-				for _, q in list do
-					q[1]:SetColor(q[2], q[3][at])
-				end
+				q.part.Color = q.tint[at]
 			end
 		end
 	end
@@ -101,12 +112,6 @@ end
 function Look.wheel(pal: any, key: { number }): Color3
 	local d = DIRS[key[2] + 1]
 	return ready(pal)[key[1] + 1][(if math.abs(d.x) > 0.55 then 3 else 1) * UPS + 4]
-end
-
--- a body that cannot be repainted as it turns: roof in the sun, sides half in it, the underneath dark
-function Look.still(pal: any, key: { number }): Color3
-	local d = DIRS[key[2] + 1]
-	return ready(pal)[key[1] + 1][(if d.y > 0.5 then 4 elseif d.y > -0.4 then 3 else 1) * UPS + clamp(floor((d.y * 0.5 + 0.5) * (UPS - 1) + 0.5), 0, UPS - 1) + 1]
 end
 
 return Look
