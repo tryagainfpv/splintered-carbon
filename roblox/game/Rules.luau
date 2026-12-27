@@ -4,6 +4,7 @@
 -- It runs on the server, which moves the bots, keeps score, lays out pickups and runs the clock; and on every player's own machine,
 -- which moves that player's car. Whoever fires decides what was hit; whoever moves the target takes the damage.
 local Arena = require(script.Parent.Arena) :: any
+local Bots = require(script.Parent.Bots) :: any
 local Vehicle = require(script.Parent.Vehicle) :: any
 local Specs = require(script.Parent.CarSpecs) :: any
 local vec, mag, dot, unit_, cross = vector.create, vector.magnitude, vector.dot, vector.normalize, vector.cross
@@ -62,7 +63,12 @@ end
 Rules.has = has
 local BOTS = { "Mags", "Tin Preacher", "Ottoline", "Skid Row", "Grudge", "Little Vera", "Knox", "Halfpenny", "Buzzkill", "Moth" }
 local ROUND, ARMOR, MAX = 300, 150, 8
-local GOAL = { [0] = 12, [1] = 25 }
+local GOAL = { [0] = 10, [1] = 25 }
+-- after a match: this long to look at the scores, vote and change cars. The vote closes with LOCK seconds left, so that the arena can be got ready
+Rules.BREAK, Rules.LOCK = 26, 11
+-- what everything does to whoever it hits. All the balancing between weapons and cars is here and in the cars' health
+local HIT = { gun = 0.95, hot = 2.0, seek = 21, small = 11.5, fire = 2.7, acid = 1.5, burn = 1.8, rail = 50, mine = 34, emp = 14, jav = 110, bash = 70, ram = 48, bite = 40, artillery = 19, scream = 30, freeze = 24, hook = 37 }
+Rules.HIT = HIT
 Rules.ROUND, Rules.GOAL, Rules.ARMOR, Rules.MAX, Rules.TURNS = ROUND, GOAL, ARMOR, MAX, 0
 -- How good the bots are. miss: spread of their shots. dmg: how much they hurt people. range, cone: when they pull the trigger. rate:
 -- missiles and specials. burst, rest: seconds of gun, then none. pace: top throttle. shy: above 1 they would rather chase each other
@@ -235,7 +241,21 @@ function Rules.roster(G: any)
 				break
 			end
 		end
-		table.insert(used, G:fighter(id, name, Rules.ORDER[(id * 3 + G.round) % #Rules.ORDER + 1], { loc = true, bot = true }))
+		-- every bot in a car nobody else has
+		local cars, free = {}, {}
+		for _, g in G:list() do
+			cars[g.car] = true
+		end
+		for _, c in Rules.ORDER do
+			if not cars[c] then
+				table.insert(free, c)
+			end
+		end
+		local f = G:fighter(id, name, if #free > 0 then pick(free) else pick(Rules.ORDER), { loc = true, bot = true })
+		-- and each as good as it is: most are fair, one or two are soft, one or two are mean
+		local r = random()
+		f.skill = Rules.LEVELS[if r < 0.25 then 1 elseif r < 0.8 then 2 else 3]
+		table.insert(used, f)
 	end
 	G:teams()
 end
@@ -282,12 +302,42 @@ end
 
 -- ---- matches
 -- which arena: a place in KEYS, or 0 for the next one each round
-function Rules.mapFor(G: any): string
-	local K = Arena.KEYS
-	if G.mp ~= 0 then
-		return K[G.mp] or K[1]
+-- three arenas to choose from, never the one just played
+function Rules.ballot(G: any)
+	local L = {}
+	for _, k in Arena.KEYS do
+		if k ~= Arena.map then
+			table.insert(L, k)
+		end
 	end
-	return K[(table.find(K, Arena.map) or 0) % #K + 1]
+	while #L > 3 do
+		table.remove(L, random(1, #L))
+	end
+	G.vote, G.votes, G.next = L, {}, nil
+end
+function Rules.count(G: any): { number }
+	local n = { 0, 0, 0 }
+	for _, i in G.votes or {} do
+		n[i] += 1
+	end
+	return n
+end
+-- the most votes. If two are level, or nobody voted, the draw decides
+function Rules.settle(G: any)
+	local n, top, L = G:count(), 0, {}
+	for _, x in n do
+		top = max(top, x)
+	end
+	for i, k in G.vote do
+		if n[i] == top then
+			table.insert(L, k)
+		end
+	end
+	G.next = pick(L)
+	G:tell(true)
+end
+function Rules.mapFor(G: any): string
+	return G.next or Arena.map
 end
 function Rules.goTo(G: any, k: string)
 	if k == Arena.map then
@@ -342,7 +392,13 @@ end
 function Rules.begin(G: any)
 	G:goTo(G:mapFor())
 	G.round += 1
-	G.sc, G.tm, G.left, G.over = {}, {}, ROUND, 0
+	G.sc, G.tm, G.left, G.over, G.next, G.vote = {}, {}, ROUND, 0, nil, nil
+	-- other bots, in other cars
+	for _, f in G:list() do
+		if f.bot then
+			G:kick(f)
+		end
+	end
 	G:fresh()
 	G:dealOut()
 	G:roster()
@@ -360,7 +416,8 @@ function Rules.fresh(G: any)
 	G.ui:round()
 end
 function Rules.finish(G: any)
-	G.over = 12
+	G.over = Rules.BREAK
+	G:ballot()
 	G.ui:results()
 	G:tell(true)
 end
@@ -385,7 +442,7 @@ function Rules.tell(G: any, now: boolean?)
 	for id, t in G.tm do
 		table.insert(tm, { id, t })
 	end
-	G.send("m", { r = G.round, md = G.mode, lv = G.lv, l = floor(G.left), o = floor(G.over * 10) / 10, sc = sc, tm = tm, mp = Arena.map, nx = if G.over > 0 then G:mapFor() else nil, pk = pk, w = who, at = G.mp, bots = G.bots })
+	G.send("m", { r = G.round, md = G.mode, lv = G.lv, l = floor(G.left), o = floor(G.over * 10) / 10, sc = sc, tm = tm, mp = Arena.map, nx = G.next, vt = if G.over > 0 then G.vote else nil, vn = if G.over > 0 then G:count() else nil, pk = pk, w = who })
 end
 -- and what a player's machine makes of it. mine: my slot
 function Rules.hearMatch(G: any, m: any, mine: number?)
@@ -394,7 +451,7 @@ function Rules.hearMatch(G: any, m: any, mine: number?)
 	if m.mp ~= Arena.map then
 		G:goTo(m.mp)
 	end
-	G.mode, G.lv, G.mp, G.bots = m.md, m.lv, m.at, m.bots
+	G.mode, G.lv, G.vote, G.votesNow, G.next = m.md, m.lv, m.vt, m.vn, m.nx
 	G.sc, G.tm = {}, {}
 	for _, s in m.sc do
 		G.sc[s[1]] = { s[2], s[3] }
@@ -563,8 +620,9 @@ function Rules.deal(G: any, att: any?, t: any, dmg: number, k: string, dir: vect
 		return
 	end
 	if att then
-		if att.bot and not t.bot then
-			dmg *= G:D().dmg
+		if att.bot then
+			-- they are kinder to people than to each other, and what they do to each other settles things
+			dmg *= if t.bot then 1.6 else (att.skill or G:D()).dmg
 		end
 		if att.ambush > 0 then
 			dmg *= 2
@@ -772,7 +830,7 @@ function Rules.shoot(G: any, f: any, real: boolean)
 		local d = mid(t) - A
 		dir = unit(d + t.b.v * clamp(mag(d) / 400, 0, 0.2))
 	end
-	local s = if f.bot then G:D().miss else 0.013
+	local s = if f.bot then (f.skill or G:D()).miss else 0.013
 	dir = unit(dir + vec(rand(-s, s), rand(-s, s) * 0.6, rand(-s, s)))
 	local B = A + dir * 95
 	local u, hit, br = ray(A.x, A.y, A.z, B.x, B.y, B.z), nil :: any, nil :: any
@@ -808,7 +866,7 @@ function Rules.shoot(G: any, f: any, real: boolean)
 	end
 	if real then
 		if hit then
-			G:deal(f, hit, if hot then 2.7 else 0.95, "gun", dir, if hot then 900 else 120)
+			G:deal(f, hit, if hot then HIT.hot else HIT.gun, "gun", dir, if hot then 900 else 120)
 		end
 		if br then
 			br.hp -= if hot then 5 else 1
@@ -882,10 +940,10 @@ function Rules.fly(G: any, dt: number)
 				G.fx:emp(P)
 				G.snd:play("zap", P, 1.5, 0.8)
 				G.snd:play("pop", P, 0.8, 0.7)
-				G:blast(s.f, P, 4.5, 14, "emp", s.real)
+				G:blast(s.f, P, 4.5, HIT.emp, "emp", s.real)
 			else
 				G:boom(P, if s.small then 0.6 else 1)
-				G:blast(s.f, P, if s.small then 3.4 else 5, if s.small then 10 else 21, "seek", s.real)
+				G:blast(s.f, P, if s.small then 3.4 else 5, if s.small then HIT.small else HIT.seek, "seek", s.real)
 			end
 		end
 	end
@@ -928,7 +986,7 @@ function Rules.pop(G: any, id: string, real: boolean)
 	G:boom(m.p + vec(0, 0.3, 0), 1.15)
 	if real then
 		G.send("q", id)
-		G:blast(m.f, m.p, 6.5, 30, "mine", true)
+		G:blast(m.f, m.p, 6.5, HIT.mine, "mine", true)
 	end
 end
 function Rules.railgun(G: any, f: any, A: vector, B: vector, real: boolean)
@@ -937,7 +995,7 @@ function Rules.railgun(G: any, f: any, A: vector, B: vector, real: boolean)
 	if real then
 		for _, t in G:list() do
 			if foe(f, t) and box(t, A, B) <= 1 then
-				G:deal(f, t, 46, "rail", unit(B - A) + vec(0, 0.35, 0), t.spec.mass * 7)
+				G:deal(f, t, HIT.rail, "rail", unit(B - A) + vec(0, 0.35, 0), t.spec.mass * 7)
 				G.fx:explode(mid(t), 0.6)
 			end
 		end
@@ -1041,7 +1099,7 @@ function Rules.javFly(G: any, dt: number)
 			end
 			G:javHit(P)
 			G.send("jx", f.id, P)
-			G:blast(f, P, 10, 125, "jav", true)
+			G:blast(f, P, 10, HIT.jav, "jav", true)
 			if f == G.me then
 				G.ui:javDone(P)
 			end
@@ -1274,14 +1332,14 @@ function Rules.act(G: any, f: any, x: number, z: number, real: boolean, id: numb
 			G:job(0.75 + i * 0.24, function()
 				local y = ground(X, Z, 30)
 				G:boom(vec(X, y + 0.4, Z), 1.25)
-				G:blast(f, vec(X, y, Z), 7, 19, "artillery", real)
+				G:blast(f, vec(X, y, Z), 7, HIT.artillery, "artillery", real)
 			end, { x = X, z = Z })
 		end
 		G.fx:ringOut(vec(x, ground(x, z, 9), z), 8, 1.6, Color3.fromRGB(255, 90, 58))
 	elseif A == "scream" then
 		G.fx:scream(p + vec(0, 0.8, 0), 22)
 		G.snd:play("scream", p, 1.7, 1)
-		G:blast(f, p, 22, 38, "scream", real)
+		G:blast(f, p, 22, HIT.scream, "scream", real)
 	elseif A == "swarm" then
 		-- eight small rockets, shared out between whoever is near
 		local L = {}
@@ -1319,7 +1377,7 @@ function Rules.act(G: any, f: any, x: number, z: number, real: boolean, id: numb
 	elseif A == "freeze" then
 		G.snd:play("hide", p, 1.5, 1.5)
 		G.fx:freeze(p)
-		G:blast(f, p, 20, 16, "freeze", real)
+		G:blast(f, p, 20, HIT.freeze, "freeze", real)
 	elseif A == "hook" then
 		local t = G.f[id]
 		if t and not t.dead then
@@ -1345,7 +1403,7 @@ function Rules.rope(G: any, dt: number)
 			G.fx:sparks(B, 16)
 			if r.real then
 				local L = mag(A - B)
-				G:deal(f, t, 46, "hook", unit(unit(A - B) + vec(0, 0.30, 0)), t.spec.mass * clamp(L * 0.75, 7, 14))
+				G:deal(f, t, HIT.hook, "hook", unit(unit(A - B) + vec(0, 0.30, 0)), t.spec.mass * clamp(L * 0.75, 7, 14))
 			end
 		end
 		if r.a > 0.75 or f.dead or t.dead then
@@ -1509,6 +1567,9 @@ function Rules.step(G: any, dt: number)
 	G.t += dt
 	if G.over > 0 then
 		G.over -= dt
+		if G.host and not G.next and G.vote and G.over <= Rules.LOCK then
+			G:settle()
+		end
 		if G.over <= 0 then
 			if G.host then
 				G:begin()
@@ -1622,11 +1683,11 @@ function Rules.clash(G: any, x: any, y: any, dv: number, va: vector, vb: vector)
 		end
 		if s.ram > 0 and not s.rammed[t.id] then
 			s.rammed[t.id] = true
-			G:deal(s, t, 48, "ram", D + vec(0, 0.7, 0), t.spec.mass * 13)
+			G:deal(s, t, HIT.ram, "ram", D + vec(0, 0.7, 0), t.spec.mass * 13)
 			G:boom(p, 1)
 		elseif s.bite > 0 and v > 4 and (s.hitB[t.id] or 0) <= G.t then
 			s.hitB[t.id] = G.t + 1
-			G:deal(s, t, 36, "bite", D + vec(0, 0.35, 0), t.spec.mass * 7)
+			G:deal(s, t, HIT.bite, "bite", D + vec(0, 0.35, 0), t.spec.mass * 7)
 			s.hp = min(s.max, s.hp + 55)
 			G.snd:play("heal", p, 0.8, 1)
 			G.fx:ringOut(p, 4, 0.3, Color3.fromRGB(255, 48, 32))
@@ -1634,7 +1695,7 @@ function Rules.clash(G: any, x: any, y: any, dv: number, va: vector, vb: vector)
 		elseif s.bash > 0 and s.b.turbo and v > 4 and (s.hitB[t.id] or 0) <= G.t then
 			s.hitB[t.id] = G.t + 1.1
 			local e = clamp(v / 26, 0.55, 1.2)
-			G:deal(s, t, 52 * e, "bash", D + vec(0, 1.05, 0), t.spec.mass * 12.5 * e)
+			G:deal(s, t, HIT.bash * e, "bash", D + vec(0, 1.05, 0), t.spec.mass * 12.5 * e)
 			G.fx:slam(p, D)
 			G.snd:play("big", p, 1.1, 1.5)
 			G.snd:play("crash", p, 1.4, 0.7)
@@ -1781,7 +1842,7 @@ function Rules.live(G: any, f: any, dt: number)
 			f.at -= dt
 			if f.at <= 0 then
 				f.at = 0.25
-				G:hurt(f, 2.2, G.f[f.acidBy or 0], "burn", nil, 0)
+				G:hurt(f, HIT.burn, G.f[f.acidBy or 0], "burn", nil, 0)
 				if f.dead then
 					return
 				end
@@ -1824,7 +1885,7 @@ function Rules.live(G: any, f: any, dt: number)
 					if foe(f, t) then
 						local r = doused(A, D, mid(t), if ac then 54 else 45)
 						if r > 0 and Arena.clear(b.p, t.b.p, 1) then
-							G:deal(f, t, (if ac then 1.5 else 3.1) * r, q)
+							G:deal(f, t, (if ac then HIT.acid else HIT.fire) * r, q)
 						end
 					end
 				end
@@ -2030,228 +2091,8 @@ function Rules.show(G: any, f: any, dt: number)
 	end
 end
 
--- is it road all the way from one to the other, or is there an edge between them
-local function level(p: vector, q: vector): boolean
-	if abs(p.y - q.y) > 2.5 then
-		return false
-	end
-	local n = ceil(flat(p, q) / 3)
-	for i = 1, n - 1 do
-		local t = i / n
-		local y = p.y + (q.y - p.y) * t
-		if abs(ground(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t, y + 1.2) - y) > 1.3 then
-			return false
-		end
-	end
-	return n < 14
-end
--- ---- bots: find someone, drive at them, break off, stock up, and now and then show off
 function Rules.think(G: any, f: any, dt: number)
-	if f.dead then
-		return
-	end
-	local B, w, D_ = f.b, f.want, G:D()
-	local k, p = B.ctl, B.p
-	local webbed, lofty, pads = Arena.webbed(), Arena.lofty, Arena.pads
-	local A = f.ai
-	if not A then
-		A = { t = 0, m = "hunt", i = 1, stuck = 0, rev = 0, nerve = rand(0.3, 1), re = 0, off = 0, jam = 0, gd = 0, gb = 0, rest = 0, st = false }
-		f.ai = A
-	end
-	A.t -= dt
-	A.re -= dt
-	local e = A.foe
-	if not e or G.f[e.id] ~= e or not foe(f, e) or e.hide > 0 or A.re <= 0 then
-		A.re, A.foe = rand(2, 4), nil
-		local s = 1e9
-		for _, t in G:list() do
-			if foe(f, t) and t.hide <= 0 then
-				local D = mag(t.b.p - p) * (0.7 + 0.6 * (t.hp / t.max)) * (if f.last == t.id then 0.6 else 1) * (if t.bot then 1 else D_.shy) * rand(0.8, 1.25)
-				if D < s then
-					s, A.foe = D, t
-				end
-			end
-		end
-	end
-	local arms = 0
-	for _, x in WK do
-		if f.am[x] > 0 then
-			arms += 1
-		end
-	end
-	if A.t <= 0 then
-		A.t = rand(1.1, 1.9)
-		local goal = nil :: any
-		if A.m ~= "stunt" or A.i > #(A.p or {}) then
-			A.m = if f.hp < f.max * 0.38 then "heal" elseif arms == 0 and random() < 0.75 then "arm" elseif random() < 0.04 and #Arena.stunts > 0 then "stunt" else "hunt"
-		end
-		if A.m == "stunt" then
-			if not A.st then
-				A.st = true
-				local S = pick(Arena.stunts)
-				A.p = if webbed then Arena.way(p.x, p.z, p.y, S[1][1], S[1][2], 0) else Arena.route(p.x, p.z, S[1][1], S[1][2])
-				for _, q in S do
-					table.insert(A.p, q)
-				end
-				A.i, A.t = 2, 22
-			else
-				A.st, A.m = false, "hunt"
-			end
-		end
-		if A.m == "heal" or A.m == "arm" then
-			local s = 1e9
-			for _, x in pads do
-				if x.back <= 0 and (webbed or x.y < 1.6) and (if A.m == "heal" then x.k == "heal" else x.k ~= "heal" and x.k ~= "turbo") then
-					local D = (sqrt((x.x - p.x) ^ 2 + (x.z - p.z) ^ 2) + (if webbed then abs(x.y - p.y) * 5 else 0)) * rand(0.85, 1.2)
-					if D < s then
-						s, goal = D, { x.x, x.z, x.y }
-					end
-				end
-			end
-		end
-		if A.m == "hunt" and A.foe then
-			local t = A.foe.b
-			goal = if webbed then { t.p.x, t.p.z, t.p.y } else { t.p.x + t.v.x * 0.5, t.p.z + t.v.z * 0.5, 0 }
-		end
-		if goal then
-			A.p = if webbed then Arena.way(p.x, p.z, p.y, goal[1], goal[2], goal[3]) else Arena.route(p.x, p.z, goal[1], goal[2])
-			table.insert(A.p, goal)
-			A.i = 2
-		end
-	end
-	local P = A.p or { { 0, 40 } }
-	while A.i < #P and sqrt((P[A.i][1] - p.x) ^ 2 + (P[A.i][2] - p.z) ^ 2) < (if (P[A.i][3] or 0) > 2 then 5 else 6.5) do
-		A.i += 1
-	end
-	local g = P[min(A.i, #P)]
-	local gx, gz = g[1], g[2]
-	local t_ = A.foe
-	local D = if t_ then mag(t_.b.p - p) else 1e9
-	local see = t_ ~= nil and D < 75 and abs(t_.b.p.y - p.y) < 9 and Arena.clear(p, t_.b.p, 1.1)
-	local up = webbed and (lofty(p.x, p.z, p.y) or (t_ and lofty(t_.b.p.x, t_.b.p.z, t_.b.p.y)))
-	if see and A.m == "hunt" and (not up or level(p, t_.b.p)) then
-		local t, q = t_.b, clamp(D / 60, 0, 0.8)
-		gx, gz = t.p.x + t.v.x * q, t.p.z + t.v.z * q
-		if D < 9 and A.nerve < 0.7 and A.off <= 0 and not up then
-			A.off = 1.3
-		end
-	end
-	local yaw = B:yaw()
-	if A.off > 0 then
-		A.off -= dt
-		local a = yaw + 0.7 * (if A.nerve > 0.5 then 1 else -1)
-		gx, gz = p.x + sin(a) * 20, p.z + cos(a) * 20
-	end
-	local er, v = wrap(atan2(gx - p.x, gz - p.z) - yaw), B:vf()
-	local st, th, br, hb, ab = clamp(er * 2.1, -1, 1), 1, 0, 0, abs(er)
-	if ab > 0.7 and v > 13 then
-		th, br = 0.2, 0.5
-	end
-	if ab > 1.3 and v > 7 and v < 24 then
-		hb = 1
-	end
-	if ab > 2.2 and v < 5 and A.rev <= 0 and random() < dt * 2 then
-		A.rev = 0.8
-	end
-	-- feel for walls ahead
-	if v > 6 and hb == 0 then
-		local y, L, a = p.y + 0.9, 5 + v * 0.45, B.f.y
-		local function feel(an: number): number
-			return ray(p.x, y, p.z, p.x + sin(yaw + an) * L, y + a * L + 0.3, p.z + cos(yaw + an) * L)
-		end
-		local m = feel(0)
-		if m < 1 and not (see and D < L * m + 3) then
-			st = if feel(0.45) > feel(-0.45) then max(st, 0.8) else min(st, -0.8)
-			if m < 0.45 and v > 12 then
-				br, th = 0.8, 0
-			end
-		end
-	end
-	-- keep out of the resin
-	if Arena.pit > 0 and p.y < -1.5 and sqrt(p.x * p.x + p.z * p.z) < 15 then
-		st, th, br = clamp(wrap(atan2(p.x, p.z) - yaw) * 2, -1, 1), 1, 0
-	end
-	A.stuck = if abs(v) < 1.6 and th > 0.3 then A.stuck + dt else max(0, A.stuck - dt * 2)
-	if A.stuck > 1 then
-		A.stuck, A.rev, A.t = 0, rand(0.8, 1.4) + min(1.4, A.jam * 0.45), 0
-		A.jam += 1
-		if A.jam > 5 then
-			A.jam = 0
-			G.fx:poof(p)
-			local hp = f.hp
-			G:spawn(f)
-			f.hp, f.safe = hp, 1
-			return
-		end
-	end
-	A.jam = if v > 9 then 0 else max(0, A.jam - dt * 0.12)
-	if A.rev > 0 then
-		A.rev -= dt
-		k.throttle, k.brake, k.hand, k.steer = 0, 1, 0, clamp(-st, -1, 1)
-	else
-		k.throttle, k.brake, k.hand = th * (if v > 9 then D_.pace else 1), br, hb
-		k.steer += clamp(st - k.steer, -7 * dt, 7 * dt)
-	end
-	w.turbo = (f.bash > 0 and see and ab < 0.35 and D < 40) or (D_.turbo and ((D > 34 and ab < 0.25 and f.tb > 0.4 and A.m ~= "arm") or (w.turbo and f.tb > 0.05 and ab < 0.4))) or false
-	-- trigger work
-	local an = if see then abs(wrap(atan2(t_.b.p.x - p.x, t_.b.p.z - p.z) - yaw)) else 9
-	A.gd -= dt
-	local ready = see and t_.safe <= 0 and not t_.jav
-	w.gun = (ready and an < D_.cone and D < D_.range and f.heat < 0.9 and A.rest <= 0) or false
-	A.gb = if w.gun then A.gb + dt else 0
-	if f.heat > 0.82 or A.gb > D_.burst then
-		A.rest, A.gb = D_.rest * rand(0.7, 1.3), 0
-	end
-	A.rest -= dt
-	w.fire = false
-	local am = f.am
-	if ready and A.gd <= 0 then
-		if am.fire > 0 and D < 30 and an < 0.4 - D * 0.008 and (G.lv > 1 or sin(G.t * 2 + p.x) > 0.2) then
-			f.sel, w.fire = "fire", true
-		elseif am.acid > 0 and D < 36 and an < 0.35 - D * 0.006 then
-			f.sel, w.fire = "acid", true
-		elseif f.cool <= 0 and random() < dt * D_.rate then
-			local o = {}
-			if am.seek > 0 and an < 0.45 and D > 12 then
-				table.insert(o, "seek")
-			end
-			if am.rail > 0 and an < 0.07 and D > 14 then
-				table.insert(o, "rail")
-			end
-			if am.emp > 0 and an < 0.3 and D > 9 and D < 50 and t_.emp <= 0 then
-				table.insert(o, "emp")
-				table.insert(o, "emp")
-			end
-			if am.jav > 0 and D > 38 and p.y < 5 and Arena.open(p.x, p.z) then
-				table.insert(o, "jav")
-			end
-			if am.bash > 0 and an < 0.3 and D < 34 and D > 9 and f.bash <= 0 then
-				table.insert(o, "bash")
-				table.insert(o, "bash")
-			end
-			if am.ammo > 0 and an < 0.2 and D < 45 and f.hot <= 0 then
-				table.insert(o, "ammo")
-			end
-			if #o > 0 then
-				f.sel, w.fire, A.gd = pick(o), true, rand(1.2, 2.8) / min(1, D_.rate + 0.25)
-			end
-		end
-	end
-	if am.mine > 0 and f.cool <= 0 and random() < dt * 0.35 then
-		for _, t in G:list() do
-			if foe(f, t) and mag(t.b.p - p) < 26 and abs(wrap(atan2(t.b.p.x - p.x, t.b.p.z - p.z) - yaw)) > 2.4 then
-				f.sel, w.fire = "mine", true
-				break
-			end
-		end
-	end
-	if f.sp >= 1 and ready then
-		local a = f.spec.act
-		local S = (a == "scream" and D < 16) or (a == "ram" and an < 0.12 and D < 34 and D > 9) or (a == "artillery" and an < 0.5 and D > 16) or (a == "vanish" and (D < 40 or f.hp < f.max * 0.5)) or (a == "swarm" and an < 0.8 and D < 60 and D > 8) or (a == "bite" and an < 0.16 and D < 30 and D > 6) or (a == "oil" and ((D < 30 and an > 2) or D < 18)) or (a == "over" and an < 0.3 and D < 45) or (a == "freeze" and D < 14) or (a == "hook" and an < 0.3 and D < 40 and D > 11)
-		if S and random() < dt * D_.rate * 1.6 then
-			w.sp = true
-		end
-	end
+	Bots.think(G, f, dt)
 end
 
 return Rules

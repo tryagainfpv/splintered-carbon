@@ -1,8 +1,6 @@
-tick(40) snap("front")
-C.go("setup") C.pick("lastfare") tick(30) snap("setup") C.go("options") tick(2) snap("options")
-C.save.at = table.find(cr({ path = "Arena" }).KEYS, MAPS[1])
-C.go("setup") C.enter() tick(100)
-local me = _CL().G.me
-local A = cr({ path = "Arena" })
-for i = 1, 3 do local s = A.spawns[i * 2] me.b:place(s.x, s.z, s.yaw) me.hp = 250 tick(50) snap("play" .. i) end
-print("map", A.map, "tris in world", (function() local n, p = 0, 0 for _, o in ipairs(INST) do if o.ClassName == "MeshPart" and inworld(o) and o.CFrame.Position.y > -900 and INST[o].item then n += #INST[o].item.t p += 1 end end return n .. " in " .. p .. " parts" end)())
+tick(40) snap("front") C.save.car = "crusher" C.pick("crusher") tick(10) C.pause() tick(2) snap("audio") C.menu.tab = "Video" C.menu:refresh() snap("video") C.menu.tab = "Controls" C.menu:refresh() snap("controls") C.resume() tick(2)
+local n0 = {} for _, f in SG:list() do table.insert(n0, f.car) end print("bots", table.concat(n0, " "))
+C.enter() tick(30) local n = {} for _, f in SG:list() do table.insert(n, f.name .. ":" .. f.car .. if f.bot then "" else "*") end print("after Crusher joined", table.concat(n, " "))
+tick(60) local me = C.G.me print("me", me and me.car, me and me.dead, "hud", C.hud.root.Visible, "screen", C.menu.screen) snap("play")
+on(sn, sr, sg, function() SG.sc[2] = { 9, 0 } SG:tally(3, 2) end) tick(60) print("over", SG.over, C.menu.screen, table.concat(SG.vote, " "))
+on(cn, cr, cg, function() C.menu.x.vote(2) C.menu.mine = 2 C.menu.x.car("marrow") end) tick(30) snap("rest") tick(60 * 15) print("chosen", SG.next, "votes", table.concat(SG:count(), ",")) snap("rest2")

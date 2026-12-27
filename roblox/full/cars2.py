@@ -51,4 +51,8 @@ F('ring',ring);sh=[]
 for i in range(28):t=i/28*2*math.pi;C,D=c(t),s(t);k=(abs(C)**5+abs(D)**5)**-.2;sh.append((C*k*.5,0,D*k*.5))
 F('shadow',fan(sh));F('scorch',fan([(.5*(.62+.38*abs(s(i*2.13)*c(i*.7)))*c(i/44*2*math.pi),0,.5*(.62+.38*abs(s(i*2.13)*c(i*.7)))*s(i/44*2*math.pi)) for i in range(44)]))
 F('oil',fan([((1+.13*s(q*3)+.07*s(q*5+1))*c(q),0,(1+.13*s(q*3)+.07*s(q*5+1))*s(q)) for q in[i/40*2*math.pi for i in range(40)]]))
+# a picture of each arena, for the vote
+from PIL import Image as _I
+for _k in 'kiln breaker deadstick whiteout tangle foundry'.split():
+    _m=_I.open(f'pics/{_k}.png').convert('RGBA');open('/tmp/_p.rgba','wb').write(_m.tobytes());P.tex('pic_'+_k,'/tmp/_p.rgba',_m.width,_m.height,200)
 print('\n'.join(log));print(round(P.save('out/cars',cars=cars,kind=I['kind'],dirs=[[round(float(v),5) for v in d] for d in DIR])/1e6,2),'MB',len(P.blobs))

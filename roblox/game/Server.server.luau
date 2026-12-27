@@ -11,6 +11,7 @@ local Arena = require(SC:WaitForChild("Arena") :: any) :: any
 local Wire = require(SC:WaitForChild("Wire") :: any) :: any
 local Specs = require(SC:WaitForChild("CarSpecs") :: any) :: any
 local Garage = require(script.Parent:WaitForChild("Garage") :: any) :: any
+local Prefs = require(script.Parent:WaitForChild("Prefs") :: any) :: any
 local Say: RemoteEvent, Move: UnreliableRemoteEvent = SC:WaitForChild("Say") :: any, SC:WaitForChild("Move") :: any
 Players.CharacterAutoLoads = false
 
@@ -24,9 +25,8 @@ local function serve(key: string)
 		end
 	end
 end
-serve("range")
 
-type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number, ready: boolean? }
+type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number, ready: boolean?, car: string? }
 local seats: { [Player]: Seat } = {}
 local order: { Player } = {}
 local out: { any } = {}
@@ -39,22 +39,12 @@ local function tell(...: any)
 		end
 	end
 end
-local function captain(): Player?
-	for _, p in order do
-		if seats[p] and seats[p].f then
-			return p
-		end
-	end
-	return nil
-end
 G = Rules.new({
 	host = true,
 	online = true,
 	send = function(k: string, ...: any)
 		if k == "m" then
 			local m = (...) :: any
-			local c = captain()
-			m.cap = if c then c.UserId else 0
 			serve(m.mp)
 			if m.nx then
 				serve(m.nx)
@@ -74,7 +64,7 @@ G = Rules.new({
 		end
 	end,
 })
-G.mp = 1
+G.lv, G.next = 2, Arena.KEYS[1]
 G:begin()
 
 local function leave(p: Player)
@@ -86,61 +76,55 @@ local function leave(p: Player)
 		G:tell(true)
 	end
 end
+-- a player takes the place of a bot: the one in the same car if there is one, otherwise whichever is doing worst. Nobody waits for anybody
 local function sit(p: Player, car: string)
 	local s = seats[p]
-	if not s or not Specs[car] or not Garage.owns(p, car) then
+	if not s or not table.find(Rules.ORDER, car) or not Garage.owns(p, car) then
 		return
 	end
+	s.car = car
 	if s.f then
-		G:kick(s.f)
-		s.f = nil
+		return
 	end
-	local n, id = 0, 0
-	for _, q in seats do
-		if q.f then
-			n += 1
-		end
-	end
-	for i = 1, Rules.MAX do
-		if not G.f[i] then
-			id = i
-			break
-		end
-	end
-	if id == 0 then
-		for _, f in G:list() do
-			if f.bot then
-				id = f.id
-				G:kick(f)
-				break
+	local pick, worst = nil :: any, 1e9
+	for _, f in G:list() do
+		if f.bot then
+			local n = if f.car == car then -1e6 else G:score(f.id)[1] * 10 - G:score(f.id)[2]
+			if n < worst then
+				pick, worst = f, n
 			end
 		end
 	end
-	if id == 0 then
-		return
+	local id = 1
+	if pick then
+		id = pick.id
+		G:kick(pick)
+	else
+		while G.f[id] do
+			id += 1
+		end
+		if id > Rules.MAX then
+			return
+		end
 	end
 	s.f = G:fighter(id, string.sub(p.DisplayName, 1, 16), car, { user = p.UserId })
 	G.sc[id], G.tm[id] = nil, nil
-	Say:FireClient(p, "you", id)
+	Say:FireClient(p, "you", id, car)
 	G:roster()
 	G:tell(true)
 end
-local function setting(o: any)
-	if type(o) ~= "table" then
-		return
+-- between two matches everybody gets the car they last asked for
+local begin = Rules.begin
+function G.begin(g: any)
+	for p, s in seats do
+		if s.f and s.car and s.car ~= s.f.car then
+			local id = s.f.id
+			g:kick(s.f)
+			s.f = g:fighter(id, string.sub(p.DisplayName, 1, 16), s.car, { user = p.UserId })
+			Say:FireClient(p, "you", id, s.car)
+		end
 	end
-	if type(o.at) == "number" and o.at >= 0 and o.at <= #Arena.KEYS then
-		G.mp = math.floor(o.at)
-	end
-	if o.md == 0 or o.md == 1 then
-		G.mode = o.md
-	end
-	if type(o.lv) == "number" and Rules.LEVELS[o.lv] then
-		G.lv = o.lv
-	end
-	if type(o.bots) == "boolean" then
-		G.bots = o.bots
-	end
+	begin(g)
 end
 
 local function finite(v: any, most: number?): boolean
@@ -232,29 +216,26 @@ Say.OnServerEvent:Connect(function(p: Player, k: any, a: any, b: any)
 	if k == "E" then
 		news(p, s, a)
 	elseif k == "hello" then
+		if s.ready then
+			return
+		end
 		s.ready = true
+		task.spawn(function()
+			local o = Prefs.load(p)
+			if o and seats[p] then
+				Say:FireClient(p, "prefs", o)
+			end
+		end)
 		Say:FireClient(p, "garage", Garage.list(p, Rules.ORDER))
 		G:tell(true)
-	elseif k == "enter" and type(a) == "string" then
-		local first = captain() == nil
-		if first then
-			setting(b)
-		end
+	elseif k == "prefs" then
+		Prefs.keep(p, a)
+	elseif k == "car" and type(a) == "string" then
+		-- before the first drive this puts you in. After that it counts from the next match
 		sit(p, a)
-		if first then
-			G:begin()
-		end
-	elseif k == "leave" then
-		leave(p)
-	elseif k == "set" and captain() == p then
-		local mp, md = G.mp, G.mode
-		setting(a)
-		if G.mode ~= md or (G.mp ~= mp and G.mp ~= 0 and Arena.KEYS[G.mp] ~= Arena.map) then
-			G:begin()
-		else
-			G:roster()
-			G:tell(true)
-		end
+	elseif k == "vote" and type(a) == "number" and G.over > 0 and not G.next and G.vote and G.vote[a] then
+		G.votes[p.UserId] = a
+		G:tell(true)
 	end
 end)
 Move.OnServerEvent:Connect(function(p: Player, b: any, jav: any)
@@ -280,6 +261,7 @@ for _, p in Players:GetPlayers() do
 	join(p)
 end
 Players.PlayerRemoving:Connect(function(p: Player)
+	Prefs.save(p)
 	leave(p)
 	seats[p] = nil
 	local i = table.find(order, p)

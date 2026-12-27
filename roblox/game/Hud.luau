@@ -247,7 +247,7 @@ function Hud.step(self: any, dt: number, x: any)
 		end
 		local j, C = me.jav, x.chips
 		self.warn.Text = if me.dead then "" elseif j then (if j.t < 1.5 then "Going up. You cannot be hurt while it flies" elseif j.lk >= 1 then "Locked! Hold " .. C.jb elseif j.lt then "Keep looking at them" else C.steer .. " to steer, " .. C.jb .. " to boost, " .. C.fire .. " to blow it up") elseif jin then "Javelin overhead! Move!" elseif inc then "Missile! Slide to shake it" elseif me.bash > 0 then "Ram is out. Boost into someone!" else ""
-		local show = (self.board or G.over > 0) and not G.tut
+		local show = self.board and G.over <= 0
 		self.res.Visible = show
 		if show then
 			if G.over > 0 then

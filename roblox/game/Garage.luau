@@ -1,17 +1,15 @@
 -- Who may drive what. This runs on the server only, so nobody can give themselves a car.
 --
--- To start selling cars:
---   1. make a game pass for each car on the Creator Dashboard, and put its number in PASS
---   2. leave the cars everybody gets in FREE
---   3. set EVERYTHING_UNLOCKED to false
+-- To sell the premium cars: make a game pass for each one on the Creator Dashboard, and put its number in PASS.
+-- Until a car has a number, players see it as coming soon. In Studio, and for whoever owns the game, every car is open
 local Market = game:GetService("MarketplaceService")
+local OPEN = game:GetService("RunService"):IsStudio()
 local Garage: any = {}
 
-Garage.EVERYTHING_UNLOCKED = true
-Garage.FREE = { ironwake = true, lastfare = true, warhorse = true }
+Garage.FREE = { ironwake = true, tensile = true, warhorse = true }
 Garage.PASS = {
-	tensile = 0,
 	sharkbite = 0,
+	lastfare = 0,
 	scorpion = 0,
 	frostbite = 0,
 	crusher = 0,
@@ -21,7 +19,7 @@ Garage.PASS = {
 
 local known: { [Player]: { [string]: boolean } } = {}
 function Garage.owns(player: Player, car: string): boolean
-	if Garage.EVERYTHING_UNLOCKED or Garage.FREE[car] then
+	if OPEN or Garage.FREE[car] or (game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
 		return true
 	end
 	local id = Garage.PASS[car]

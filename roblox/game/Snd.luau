@@ -2,7 +2,7 @@
 local Ids = require(script.Parent.Sounds) :: any
 local Specs = require(script.Parent.CarSpecs) :: any
 local mag, clamp, sqrt = vector.magnitude, math.clamp, math.sqrt
-local Snd: any = { ear = vector.create(0, 0, 0), vol = 0.8, live = 0 }
+local Snd: any = { ear = vector.create(0, 0, 0), vol = 0.8, eng = 1, fx = 1, live = 0 }
 Snd.__index = Snd
 local ENG = { 1000, 2400, 4300, 6600 }
 function Snd.new(parent: any): any
@@ -22,7 +22,7 @@ function Snd.play(self: any, name: string, p: vector?, vol: number, rate: number
 	if not Ids[name] or Ids[name] == "" then
 		return
 	end
-	local v = vol * Snd.vol
+	local v = vol * Snd.vol * Snd.fx
 	if p then
 		local D = mag(p - Snd.ear)
 		v /= 1 + D * 0.045 + D * D * 0.0006
@@ -74,7 +74,7 @@ function Snd.engines(self: any, list: { any })
 			local lo, hi = ENG[k - 1], ENG[k + 1]
 			local w = if rpm <= ENG[k] then (if lo then clamp((rpm - lo) / (ENG[k] - lo), 0, 1) else 1) else (if hi then clamp((hi - rpm) / (hi - ENG[k]), 0, 1) else 1)
 			local D = if i == 1 then 0 else mag(q.b.p - Snd.ear)
-			s.Volume = sqrt(w) * (0.22 + 0.45 * (q.b.thr or 0.5)) / (1 + D * 0.1 + D * D * 0.0009) * Snd.vol
+			s.Volume = sqrt(w) * (0.22 + 0.45 * (q.b.thr or 0.5)) / (1 + D * 0.1 + D * D * 0.0009) * Snd.vol * Snd.eng
 			s.PlaybackSpeed = clamp(rpm / ENG[k], 0.5, 1.9)
 		end
 	end

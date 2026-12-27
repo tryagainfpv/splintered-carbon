@@ -49,6 +49,8 @@ local function swing(a: Vector3, b: Vector3): CFrame
 	return CFrame.fromAxisAngle(c / l, math.atan2(l, dot(a :: any, b :: any)))
 end
 
+-- how far off a car turns into its simple self, in metres
+View.FAR = 46
 function View.setup(pack: any, world: any)
 	View.pack, View.world = pack, world
 	View.plans, View.things = {}, {}
@@ -280,7 +282,7 @@ function View.new(key: string, team: number): any
 		end
 		-- which of the two is it? What is put away stays put away and costs nothing
 		local D = mag(b.p - View.eye) * (View.fov / 70)
-		local isFar = D > (if M.far then 40 else 46)
+		local isFar = D > View.FAR - (if M.far then 6 else 0)
 		if isFar ~= M.far then
 			M.far = isFar
 			M.again = true

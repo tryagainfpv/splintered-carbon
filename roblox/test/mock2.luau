@@ -1,4 +1,4 @@
-local TOUCHY = false
+local TOUCHY, LOCKED = false, false
 -- A stand-in for the parts of Roblox the prototype uses. It is strict: an unknown property or method is an error
 local MESHES, INST = {}, {}
 local function V2(x, y) return { X = x, Y = y } end
@@ -40,7 +40,7 @@ local Content = { fromObject = function(o) return { Object = o, SourceType = Enu
 local BASE = { "Name", "Parent" }
 local PART = { "Shape", "DoubleSided", "Anchored", "CanCollide", "CanQuery", "CanTouch", "CastShadow", "Material", "Color", "Transparency", "Size", "CFrame" }
 local GUI = { "Rotation", "Active", "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "ZIndex" }
-local CLASS = { ViewportFrame = { "Ambient", "LightColor", "CurrentCamera" },  UICorner = { "CornerRadius" }, UIStroke = { "Color", "Thickness" }, UIScale = { "Scale" }, ParticleEmitter = { "Texture", "Rate", "Lifetime", "Speed", "EmissionDirection", "SpreadAngle", "Size", "Transparency", "LightInfluence", "LightEmission", "Color" }, Sound = { "SoundId", "Looped", "Volume", "PlaybackSpeed" }, ImageLabel = { "ImageContent" }, CanvasGroup = {}, TextButton = { "FontFace", "TextSize", "TextColor3", "Text", "AutoButtonColor", "Selectable", "Active", "TextWrapped", "TextTransparency", "Activated" }, Part = PART, WedgePart = PART, MeshPart = { "TextureContent", "MeshContent" }, Folder = {}, PointLight = { "Range", "Brightness", "Color", "Shadows" }, BloomEffect = { "Intensity", "Size", "Threshold" }, ColorCorrectionEffect = { "Brightness", "TintColor", "Saturation", "Contrast" }, ColorGradingEffect = { "TonemapperPreset" }, ScreenGui = { "ZIndexBehavior", "IgnoreGuiInset", "ResetOnSpawn", "DisplayOrder" }, Frame = GUI, TextLabel = { "FontFace", "TextSize", "TextColor3", "TextXAlignment", "Text", "TextStrokeColor3", "TextStrokeTransparency", "TextWrapped", "TextYAlignment", "RichText" }, Camera = { "CameraType", "CFrame", "FieldOfView", "ViewportSize" }, Lighting = { "Ambient", "OutdoorAmbient", "Brightness", "GlobalShadows", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation", "FogEnd" } }
+local CLASS = { ViewportFrame = { "Ambient", "LightColor", "CurrentCamera" },  UICorner = { "CornerRadius" }, UIStroke = { "Enabled", "ApplyStrokeMode", "Color", "Thickness" }, UIScale = { "Scale" }, ParticleEmitter = { "Texture", "Rate", "Lifetime", "Speed", "EmissionDirection", "SpreadAngle", "Size", "Transparency", "LightInfluence", "LightEmission", "Color" }, Sound = { "SoundId", "Looped", "Volume", "PlaybackSpeed" }, ImageLabel = { "ImageContent" }, CanvasGroup = {}, TextButton = { "RichText", "FontFace", "TextSize", "TextColor3", "Text", "AutoButtonColor", "Selectable", "Active", "TextWrapped", "TextTransparency", "Activated" }, Part = PART, WedgePart = PART, MeshPart = { "TextureContent", "MeshContent" }, Folder = {}, PointLight = { "Range", "Brightness", "Color", "Shadows" }, BloomEffect = { "Enabled", "Intensity", "Size", "Threshold" }, ColorCorrectionEffect = { "Brightness", "TintColor", "Saturation", "Contrast" }, ColorGradingEffect = { "TonemapperPreset" }, ScreenGui = { "ZIndexBehavior", "IgnoreGuiInset", "ResetOnSpawn", "DisplayOrder" }, Frame = GUI, TextLabel = { "FontFace", "TextSize", "TextColor3", "TextXAlignment", "Text", "TextStrokeColor3", "TextStrokeTransparency", "TextWrapped", "TextYAlignment", "RichText" }, Camera = { "CameraType", "CFrame", "FieldOfView", "ViewportSize" }, Lighting = { "Ambient", "OutdoorAmbient", "Brightness", "GlobalShadows", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation", "FogEnd" } }
 for _, k in PART do table.insert(CLASS.MeshPart, k) end for _, k in GUI do for _, c in { "TextLabel", "ImageLabel", "CanvasGroup", "TextButton", "ViewportFrame" } do table.insert(CLASS[c], k) end end CLASS.TextLabel[#CLASS.TextLabel + 1] = "TextTransparency"
 local M = {}
 local function make(cls)
@@ -97,13 +97,14 @@ local realos = os
 local os = { clock = function() return NOW end }
 
 local SAY_PUMP = function() end
+local WHO
 local later = {}
-local task = { wait = function() mayWait('task.wait') SAY_PUMP() return 0 end, delay = function(t, f) table.insert(later, { t, f }) end, spawn = function(f, ...) local w = INFRAME INFRAME = false f(...) INFRAME = w end }
+local task = { wait = function() mayWait('task.wait') SAY_PUMP() return 0 end, delay = function(t, f) local w = WHO table.insert(later, { t, function() local v = WHO WHO = w f() WHO = v end }) end, spawn = function(f, ...) local w = INFRAME INFRAME = false f(...) INFRAME = w end }
 local warn = function(...) print("WARN", ...) end
 -- remotes: what is said on one side is heard on the other a moment later
 local function copy(v) if type(v) == "table" then local o = {} for k, x in v do assert(type(k) == "number" or type(k) == "string") o[k] = copy(x) end return o end assert(type(v) ~= "function" and type(v) ~= "userdata", "cannot be sent") return v end
 local function person(id, n) local p = { UserId = id, DisplayName = n, Name = n, box = id } function p:WaitForChild() return pg end return p end
-local PL, PL2 = person(7, "David"), person(8, "Sam") local WHO = PL local HERE = { PL } local JOIN, QUIT = {}, {} local STEPS = {}
+local PL, PL2 = person(7, "David"), person(8, "Sam") WHO = PL local HERE = { PL } local JOIN, QUIT = {}, {} local STEPS = {}
 local BYTES = { up = 0, down = 0 }
 local function size(v) local t = type(v) if t == "table" then local n = 2 for k, x in v do n += 1 + size(x) end return n elseif t == "string" then return #v + 2 elseif t == "buffer" then return buffer.len(v) elseif t == "number" then return 9 elseif t == "vector" then return 13 else return 1 end end
 local function remote() local r = { s = {}, c = {}, up = {}, down = {} }
@@ -115,17 +116,17 @@ local function remote() local r = { s = {}, c = {}, up = {}, down = {} }
 	function r.down_(who) local keep = {} local d = r.down r.down = keep for _, q in d do if q.who == who then if r.c[who] then r.c[who](unpack(q.a, 1, q.n)) end elseif table.find(HERE, q.who) then table.insert(keep, q) end end end
 	return r end
 local SAY, MOVE = remote(), remote()
-local BEAT = {}
+local BEAT = {} local STORE = {} local UNLOCK = LOCKED ~= true
 local function side(server, me)
 	local mods, node = {}, nil
 	function node(path) return setmetatable({}, { __index = function(_, k) if k == "Parent" then return node("") elseif k == "WaitForChild" or k == "FindFirstChild" then return function(_, n) if n == "Say" then return SAY elseif n == "Move" then return MOVE end return node(if path == "" or path == "Game" then n elseif path == "Arenas" then n else path .. "/" .. n) end elseif k == "path" then return path end return node(k) end }) end
 	local function require(n) local p = n.path if mods[p] == nil then assert(MOD[p], "no module " .. tostring(p)) mods[p] = MOD[p](node(p)) end return mods[p] end
 	local sig = function() return { Connect = function(_, f) end } end
 	local P = { LocalPlayer = me, PlayerAdded = { Connect = function(_, f) table.insert(JOIN, f) end }, PlayerRemoving = { Connect = function(_, f) table.insert(QUIT, f) end }, CharacterAutoLoads = true } function P:GetPlayers() return table.clone(HERE) end
-	local R = { Heartbeat = { Connect = function(_, f) table.insert(BEAT, f) end } } function R:IsStudio() return true end function R:BindToRenderStep(n, p, f) STEPS[me] = f end
+	local R = { Heartbeat = { Connect = function(_, f) table.insert(BEAT, f) end } } function R:IsStudio() return UNLOCK end function R:BindToRenderStep(n, p, f) STEPS[me] = f end
 	local MK = { PromptGamePassPurchaseFinished = sig() } function MK:UserOwnsGamePassAsync() return false end
-	local game = {}
-	function game:GetService(n) return ({ Players = P, RunService = R, UserInputService = UIS, Lighting = Light, StarterGui = { SetCoreGuiEnabled = function() end }, ReplicatedStorage = { WaitForChild = function() return node("") end }, ServerStorage = { WaitForChild = function() return node("Arenas") end }, AssetService = Asset, EncodingService = Enc, MarketplaceService = MK, GuiService = {}, Stats = { RenderCPUFrameTime = 0.004, RenderGPUFrameTime = 0.006, SceneDrawcallCount = 300, SceneTriangleCount = 200000 } })[n] or error("service " .. n) end
+	local game = { CreatorType = 1, CreatorId = 99 }
+	function game:GetService(n) return ({ Players = P, RunService = R, UserInputService = UIS, Lighting = Light, StarterGui = { SetCoreGuiEnabled = function() end }, ReplicatedStorage = { WaitForChild = function() return node("") end }, ServerStorage = { WaitForChild = function() return node("Arenas") end }, AssetService = Asset, EncodingService = Enc, MarketplaceService = MK, DataStoreService = { GetDataStore = function() return { GetAsync = function(_, k) return STORE[k] end, SetAsync = function(_, k, v) STORE[k] = v end } end }, GuiService = {}, Stats = { RenderCPUFrameTime = 0.004, RenderGPUFrameTime = 0.006, SceneDrawcallCount = 300, SceneTriangleCount = 200000 } })[n] or error("service " .. n) end
 	return node, require, game
 end
 local script, require, game

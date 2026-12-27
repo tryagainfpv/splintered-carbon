@@ -117,7 +117,12 @@ function Fx.new(folder: any, pack: any): any
 	return self
 end
 
+-- how much of everything there is, 0 to 1: the video quality
+Fx.k = 1
 function Fx.puff(self: any, p: vector, v: vector, o: any)
+	if self.k < 1 and random() > self.k then
+		return
+	end
 	if #self.P >= 170 then
 		self:lose(1)
 	end
@@ -136,6 +141,9 @@ function Fx.lose(self: any, i: number)
 	table.remove(self.P, i)
 end
 function Fx.spark(self: any, p: vector, v: vector, o: any)
+	if self.k < 1 and random() > self.k then
+		return
+	end
 	local n = #self.embers
 	if n == 0 then
 		return
@@ -309,7 +317,7 @@ function Fx.muzzle(self: any, p: vector, d: vector, hot: boolean?)
 	end
 end
 function Fx.dust(self: any, p: vector, v: vector, k: number)
-	self:puff(p, v * 0.2, { r = 0.16 * k, grow = 3.4, life = rand(0.45, 0.8), rise = 1.1, col = DUST, drag = 2 })
+	self:puff(p, v * 0.2, { r = 0.1 * k, grow = 2.2, life = rand(0.35, 0.6), rise = 0.9, col = DUST, drag = 2 })
 end
 function Fx.wound(self: any, p: vector, v: vector, k: number)
 	self:puff(p, vec(v.x * 0.6, 1.5, v.z * 0.6), { r = 0.06 + 0.05 * k, grow = 2.2, life = rand(0.45, 0.8), heat = if k > 0.75 then 0.95 else 0, cool = 3, rise = 4.5, col = if k > 0.5 then SOOT else SMOKE, drag = 1.6 })
@@ -837,21 +845,21 @@ function Fx.step(self: any, dt: number)
 		if q.part then
 			-- it thins out in steps, never smoothly
 			local gone = clamp((t - q.hole) / (1 - q.hole), 0, 1)
-			local tr = if stage > 0 then 0 else (if q.c == DUST then 0.35 + (if gone > 0.55 then 0.35 else 0) elseif gone > 0.7 then 0.5 else 0)
+			local tr = if stage > 0 then 0 else (if gone > 0.7 and q.c ~= DUST then 0.5 else 0)
 			if tr ~= q.tr then
 				q.tr = tr
 				q.part.Transparency = tr
 			end
 			-- giving a part a new size is dear in Roblox, moving it is cheap: so it grows in small steps
-			local z = r * (1 - (if q.c == DUST then 0.35 else 0.85) * gone * gone)
+			local z = r * (1 - 0.85 * gone * gone)
 			-- nothing may fill the glass: what is close to the eye stays small, and what reaches it is gone
 			local away = mag(q.p - self.eye)
 			z = math.min(z, away * 0.36)
-			if math.abs(z - q.z) > q.z * 0.05 then
+			if math.abs(z - q.z) > q.z * (if q.c == DUST then 0.14 else 0.07) then
 				q.z = z
 				q.part.Size = self.size[q.part] * z
 			end
-			place(q.part, if away < 2.4 then AWAY else CFrame.new(q.p * S :: any))
+			place(q.part, if away < (if q.c == DUST then 4.6 else 2.4) then AWAY else CFrame.new(q.p * S :: any))
 		end
 	end
 	for i = #self.Sp, 1, -1 do
