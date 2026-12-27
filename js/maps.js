@@ -143,4 +143,91 @@ const whiteout={name:'Whiteout Array',line:'A dead radio telescope under the nor
   barrels:[[-111,-14],[-102,-26],[24,-60],[15,-68],[-34,-54],[-26,-51],[70,40],[96,14],[52,68],[-66,-40],[-66,-28],[-46,28],[48,-50],[-20,86],[98,-28],[60,-30],[-90,-52],[66,14]],
   spots:[[0,0,-8],[18,12,-5],[-18,14,-5],[2,-22,-5],[-78,-34,6.5],[-78,-24,6.5],[-78,-44,6.5],[8,-88,7],[-12,-88,7],[28,-88,7],[-74,64,10],[-58,74,8],[84,-72,7],[30,96,4],[52,-4],[0,50],[-50,6],[0,-52],[38,-30],[-38,-36],[-36,46],[60,40],[78,-6],[94,-8],[108,-4],[98,64],[78,72],[40,72],[8,74],[-14,64],[-52,96],[-98,64],[-112,36],[-96,-2],[-98,-46],[-104,-62],[-56,-76],[-34,-96],[46,-68],[8,-72],[64,-50],[110,-44],[74,-92],[-56,-52],[70,22],[-90,90],[60,98],[84,-22],[-62,20]],
   stunts:[[[-78,-88],[-78,-74],[-78,-34],[-78,6],[-78,18]],[[-78,18],[-78,4],[-78,-34],[-78,-74],[-78,-88]],[[-50,-88],[-36,-88],[8,-88],[52,-88],[66,-88]],[[38,62],[30,50],[18,30],[0,0],[-30,-34]],[[74,10],[58,8],[30,4],[0,0],[-48,-4]],[[-66,-30],[-52,-24],[-30,-14],[0,0],[34,34]]]};
-export const MAPS={kiln,breaker,deadstick,whiteout},MAPKEYS=['kiln','breaker','deadstick','whiteout'];
+
+// ---- help for maps built from roads and sheds. Everything here lies square to the axes
+// what the artist needs to know about them that the solids do not say
+export const PLAN={tangle:{roads:[],halls:[],blds:[],cars:[]},foundry:{roads:[],halls:[],blds:[],cars:[]}};
+const kit=(plan,{box,post})=>{const P=PLAN[plan];for(const k in P)P[k].length=0;
+  // a road deck from (x0,z0) to (x1,z1), whose top goes from ya to yb along its axis. q=-1 turns it half way round the middle of the map
+  const deck=(q,ax,x0,x1,z0,z1,ya,yb=ya,o={})=>{if(q<0){[x0,x1]=[-x1,-x0];[z0,z1]=[-z1,-z0];[ya,yb]=[yb,ya]}const X=ax==='x',x=(x0+x1)/2,z=(z0+z1)/2,r={x0,x1,z0,z1,ya,yb,ax,...o};P.roads.push(r);
+    r.at=(px,pz)=>px<x0-.01||px>x1+.01||pz<z0-.01||pz>z1+.01?null:ya+(yb-ya)*(X?(px-x0)/(x1-x0):(pz-z0)/(z1-z0));box(o.k||'road',x,z,X?(z1-z0)/2:(x1-x0)/2,X?(x1-x0)/2:(z1-z0)/2,0,ya,yb,X?E:0,{thick:.7});return r};
+  // a barrier along every edge that leads nowhere. gaps: places to leave open, [x,z,radius]
+  const fence=(gaps=[])=>{for(const r of P.roads){if(r.bare)continue;const S=(px,pz,ox,oz)=>{const y=r.at(px,pz);if(y<.95)return 1;for(const g of gaps)if(Math.hypot(px-g[0],pz-g[1])<g[2]&&(g[3]===undefined||Math.abs(y-g[3])<2))return 1;for(const t of P.roads)if(t!==r){const h=t.at(px+ox*.5,pz+oz*.5);if(h!==null&&Math.abs(h-y)<.8)return 1}return 0};
+      const X=r.ax==='x',L=X?r.x1-r.x0:r.z1-r.z0,W=X?r.z1-r.z0:r.x1-r.x0;
+      for(const e of[-1,1])for(const along of[1,0]){const n=Math.round((along?L:W)*2),len=along?L:W,pt=u=>along?(X?[r.x0+u,e<0?r.z0:r.z1]:[e<0?r.x0:r.x1,r.z0+u]):(X?[e<0?r.x0:r.x1,r.z0+u]:[r.x0+u,e<0?r.z0:r.z1]),ox=along===1?(X?0:e):(X?e:0),oz=along===1?(X?e:0):(X?0:e);let a=-1;
+        for(let i=0;i<=n;i++){const u=(i+.5)/n*len,p=i<n&&pt(u),open=i===n||S(p[0],p[1],ox,oz);if(!open&&a<0)a=i/n*len;if(open&&a>=0){const b=i/n*len;if(b-a>1.2){const m=pt((a+b)/2),A=pt(a),B=pt(b),ya=r.at(...A),yb=r.at(...B),alongX=along?X:!X;box('rail',m[0]-ox*.22,m[1]-oz*.22,.22,(b-a)/2,0,ya+.95,yb+.95,alongX?E:0,{thick:1.25,coil:1,para:1,ox,oz})}a=-1}}}}};
+  // a shed: four walls with doorways, a roof, open inside. open: for each side n e s w, a list of [middle along the wall, half width]
+  const hall=(x,z,hx,hz,y,h,open,o={})=>{const T=.5,door=o.door||5.6;P.halls.push({x,z,hx,hz,y,h,open,door,...o});
+    for(const[k,ax,sx,sz]of[['n','x',0,1],['s','x',0,-1],['e','z',1,0],['w','z',-1,0]]){const len=ax==='x'?hx:hz,O=(open[k]||[]).slice().sort((a,b)=>a[0]-b[0]);let a=-len;const wall=(u0,u1,lo,hi)=>{if(u1-u0<.2)return;const m=(u0+u1)/2,L=(u1-u0)/2,wx=x+sx*(hx-T)+(ax==='x'?m:0),wz=z+sz*(hz-T)+(ax==='x'?0:m);box('hw',wx,wz,ax==='x'?L:T,ax==='x'?T:L,lo,hi)};
+      for(const[m,w]of[...O,[len+99,99]]){wall(a,Math.min(len,m-w),y-(y<1?1:0),y+h);if(m<len)wall(m-w,m+w,y+door,y+h);a=m+w}}
+    box('hroof',x,z,hx,hz,y+h,y+h+.6)};
+  const bld=(x,z,hx,hz,h,o={})=>{P.blds.push({x,z,hx,hz,h,...o});box('bld',x,z,hx,hz,-1,h)};
+  // parked cars, side by side
+  const cars=(x,z,yaw,L)=>L.forEach((k,i)=>{const u=(i-(L.length-1)/2)*3,X=x+Math.cos(yaw)*u,Z=z-Math.sin(yaw)*u;P.cars.push([k,X,Z,yaw]);box('car',X,Z,1,2.35,-.5,1.25,1.25,yaw)});
+  return{deck,fence,hall,bld,cars,P}};
+
+// ---- a motorway junction on two levels, with a car park spread out underneath
+const L1=6.6,L2=13.2;
+const cut=(x,z)=>{const u=Math.abs(Math.abs(z)-88),v=Math.abs(x);return-5.2*(1-sstep(0,1,(u-5)/13))*(1-sstep(0,1,(v-58)/30))};
+const tangle={name:'The Tangle',line:'Two storeys of overpass, and a car park nobody ever left',walls:[[1,0,134],[D,D,162],[0,1,116],[-D,D,162],[-1,0,134],[-D,-D,162],[0,-1,116],[D,-D,162]],
+  floor(x,z,out){return cut(x,z)+bank(out)},
+  build(t){const{box,post}=t,{deck,fence,hall,cars}=kit('tangle',t);
+    deck(1,'x',-14,14,-14,14,L2,L2,{bare:1});
+    // the middle of it all: a round-the-clock workshop, open on all four sides
+    hall(0,0,14,14,L2,6.4,{n:[[0,6.4]],s:[[0,6.4]],e:[[0,6.4]],w:[[0,6.4]]},{st:'panel',no:1});
+    for(const q of[1,-1]){const d=(...a)=>deck(q,...a),p=(x,z,h)=>post('pier',x*q,z*q,1.15,-7,h-.7),g=(x,z,ax,y,no)=>{const X=ax==='x';d(ax,X?x-13:x-10,X?x+13:x+10,X?z-10:z-13,X?z+10:z+13,y,y,{bare:1});hall(x*q,z*q,X?13:10,X?10:13,y,6,X?{e:[[0,6.4]],w:[[0,6.4]]}:{n:[[0,6.4]],s:[[0,6.4]]},{st:'panel',no})};
+      // upper level: east and west down to the ring, north and south through a garage and round a corner
+      d('x',14,34,-6,6,L2);d('x',34,64,-6,6,L2,L1);
+      d('z',-6,6,14,21,L2);g(0,34,'z',L2,q>0?2:3);d('z',-6,6,47,64,L2);d('x',-6,6,64,76,L2);d('x',-38,-6,64,76,L1,L2);d('x',-60,-38,64,76,L1);d('z',-60,-48,50,64,L1);
+      // lower level: a ring, with a garage on every side
+      d('x',-76,-45,38,50,L1);g(-32,44,'x',L1,q>0?4:5);d('x',-19,76,38,50,L1);d('z',64,76,-38,9,L1);g(70,22,'z',L1,q>0?6:7);d('z',64,76,35,38,L1);
+      // ways up from the car park
+      d('x',76,112,38,50,L1,0);d('x',76,112,-28,-16,L1,0);d('z',31,43,2,38,0,L1);
+      // over the underpass
+      box('road',30*q,88*q,8,19,-.7,.04);box('road',-30*q,88*q,8,19,-.7,.04);
+      for(const[x,z]of[[-70,44],[-52,44],[-22,44],[15,44],[56,44],[70,-9],[70,22]])p(x,z,L1);p(0,31,L2);p(0,57,L2);p(20.8,0,L2);p(52,0,9.2);p(-22,70,9.9);p(-54,70,L1);p(9.5,9.5,L2);p(-9.5,9.5,L2);p(88,-22,4.4);p(88,44,4.4);
+      box('kick',98*q,72*q,6,6,0,0,2.6,q>0?Math.PI*1.25:Math.PI*.25);
+      cars(-34*q,16*q,0,['lastfare','tensile','warhorse']);cars(56*q,18*q,0,['tensile','lastfare']);cars(100*q,-52*q,E,['warhorse','lastfare','lastfare']);cars(-96*q,56*q,E,['tensile','warhorse']);cars(-104*q,-14*q,0,['lastfare','warhorse','tensile']);cars(18*q,-24*q,E,['lastfare','tensile']);
+      box('block',-18*q,60*q,.7,2.6,0,1.3,1.3,E);box('block',84*q,8*q,.7,2.6,0,1.3,1.3,.3)}
+    fence([[24,50,7],[-24,-50,7],[76,0,6],[-76,0,6],[-60,70,5],[60,-70,5]])},
+  barrels:[[-30,24],[30,-24],[62,24],[-62,-24],[96,-44],[-96,44],[-94,-6],[94,6],[10,-30],[-10,30],[44,62],[-44,-62],[20,60],[-20,-60],[108,70],[-108,-70],[84,-74],[-84,74]],
+  spots:[[0,0,15],[-9,0,15],[9,0,15],[0,30,15],[0,38,15],[0,-30,15],[0,-38,15],[24,0,15],[-24,0,15],[0,70,15],[0,-70,15],[-37,44,8],[-27,44,8],[37,-44,8],[27,-44,8],[70,18,8],[70,26,8],[-70,-18,8],[-70,-26,8],[70,44,8],[-70,-44,8],[-70,44,8],[70,-44,8],[-54,64,8],[54,-64,8],[10,44,8],[-10,-44,8],[70,-12,8],[-70,12,8],[50,44,8],[-50,-44,8],[0,88,-4],[-44,88,-4],[44,88,-4],[0,-88,-4],[44,-88,-4],[-44,-88,-4],[30,88],[-30,-88],[18,20],[-18,-20],[48,-14],[-48,14],[100,20],[-100,-20],[100,-90],[-100,90],[96,-6],[-96,10],[-30,62],[30,-62]],
+  stunts:[[[32,-4],[37,14],[37,36],[30,44],[24,54],[20,64]],[[-32,4],[-37,-14],[-37,-36],[-30,-44],[-24,-54],[-20,-64]],[[-90,88],[-60,88],[0,88],[60,88],[92,88]],[[90,-88],[60,-88],[0,-88],[-60,-88],[-92,-88]]]};
+{const N=[],J=[],n=(x,z,y=0)=>{let i=N.findIndex(a=>a[0]===x&&a[1]===z&&Math.abs(a[2]-y)<1);if(i<0)i=N.push([x,z,y])-1;return i},line=(...P)=>{for(let i=1;i<P.length;i++)J.push([n(...P[i-1]),n(...P[i])])};
+ for(const q of[1,-1]){const p=(x,z,y=0)=>[x*q,z*q,y];line([0,0,L2],p(18,0,L2),p(34,0,L2),p(64,0,L1),p(70,0,L1));line([0,0,L2],p(0,18,L2),p(0,50,L2),p(0,70,L2),p(-22,70,9.9),p(-40,70,L1),p(-54,70,L1),p(-54,44,L1),p(-46,44,L1),p(-18,44,L1),p(10,44,L1),p(37,44,L1),p(54,44,L1),p(70,44,L1),p(70,36,L1),p(70,8,L1),p(70,0,L1),p(70,-22,L1),p(70,-44,L1),p(54,-44,L1));line(p(-54,44,L1),p(-70,44,L1));line(p(70,44,L1),p(94,44,3.3),p(116,44));line(p(70,-22,L1),p(94,-22,3.3),p(116,-22));line(p(37,44,L1),p(37,20,3.3),p(37,-3));
+  // over the edge where the barrier is missing: one way only
+  J.push([n(...p(70,0,L1)),n(...p(86,0)),1],[n(...p(24,44,L1)),n(...p(24,58)),1]);line(p(10,44,L1),p(24,44,L1),p(37,44,L1))}
+ tangle.web={N,J}}
+
+// ---- eight blocks of an old industrial quarter, square streets, alleys between the buildings
+const foundry={name:'Foundry Row',line:'Eight blocks of warehouses, and nobody clocking in',city:1,walls:[[1,0,132],[D,D,166],[0,1,114],[-D,D,166],[-1,0,132],[-D,-D,166],[0,-1,114],[D,-D,166]],
+  floor(x,z,out){return bank(out)*.12+mound(x,z,-101,84,9,1.5)},
+  build(t){const{box,post}=t,{deck,fence,hall,bld,cars}=kit('foundry',t),con=(x,z,yaw,n=1,c=0)=>box('box'+c,x,z,1.3,6.1,0,2.7*n,2.7*n,yaw,{n});
+    // south west: a warehouse to drive through, an alley, a brick one that is shut
+    hall(-98,-68,13,25,0,9,{n:[[0,6]],s:[[0,6]],e:[[8,5]]},{st:'metal',no:11,hue:'#5f7f8a'});bld(-62,-68,13,25,12,{st:'brick',hue:'#8a4a38',top:'tank'});
+    // south: the saw-tooth works, an alley, and the machine hall
+    bld(0,-83,31,10,10,{st:'brick',hue:'#7a4034',top:'saw',stacks:1});hall(0,-53,31,10,0,8,{e:[[0,6]],w:[[0,6]],s:[[-14,5]],n:[[12,6]]},{st:'brick',no:12,hue:'#a06a48'});
+    // south east: the truck terminal, with a dock you can drive along
+    bld(80,-84,31,9,9,{st:'metal',hue:'#c8b27a',top:'vents',docks:1});box('quay',80,-70.5,23,4.5,-1,1.35);for(const q of[-1,1])box('quay',80+q*27,-70.5,4.5,4,-1,q>0?1.35:0,q>0?0:1.35,E);for(const x of[64,80,96])box('trl',x,-59.4,1.35,6.4,-.5,3.9);
+    // west: the depot, one great hall. Its roof has a ramp up the side
+    hall(-80,0,31,25,0,8.4,{e:[[0,7]],w:[[0,7]],n:[[0,7]],s:[[0,7]]},{st:'metal',no:21,hue:'#a8543a',deck:1});for(const x of[-15,15])for(const z of[-12,12])post('col',-80+x,z,.55,-1,8.4);
+    deck(1,'z',-121,-111,-12,30,9,0);deck(1,'z',-121,-111,-24,-12,9);deck(1,'x',-111,-49,-25,25,9,9,{ghost:1});
+    // the middle: a building site, two floors poured and a ramp to each
+    deck(1,'x',-31,-4,13,25,0,5.6,{k:'slab'});deck(1,'x',-4,20,13,25,5.6,5.6,{k:'slab'});deck(1,'x',-28,31,-25,13,5.6,5.6,{k:'slab'});deck(1,'x',-4,22,-25,-13,11.2,5.6,{k:'slab'});deck(1,'x',-28,-4,-25,13,11.2,11.2,{k:'slab'});
+    for(const x of[-27,-14,0,14,29.6])for(const z of[-23.6,-6,11.4])if(!(x===29.6&&z===11.4||x===-14&&z===11.4||x===0&&z===-23.6))post('col',x,z,.55,-1,4.9);for(const[x,z]of[[-27,11.4],[-5,11.4],[-27,-6],[-5,-6],[-27,-23.6]])post('col',x,z,.5,5.6,10.5);post('col',14,23.6,.55,-1,4.9);post('crane',27,20,1.6,-1,40);
+    box('kick',-24,-2,6,4,11.2,11.2,12.5,-E);for(const[a,b]of[[-31,-8],[8,31]])box('hoard',(a+b)/2,-24.75,(b-a)/2,.2,-.5,2.3);
+    // east: the foundry. Furnace along one wall, room to pass
+    hall(80,8,31,17,0,10,{e:[[-6,7]],w:[[-6,7]],s:[[0,7]]},{st:'brick',no:22,hue:'#6e4038',stacks:1,door:6});box('furn',80,17.5,12,7,-1,7);
+    // north west: the freight yard
+    for(const[x,z,k]of[[-101,62,0],[-85.2,62,1],[-61,78,2],[-76.8,78,3]])box('wagon',x,z,1.5,7.3,-.5,k===1?1.25:3.9,k===1?1.25:3.9,E,{w:k});con(-58,92,E,2,0);con(-100,88,E,1,2);box('kick',-72.3,62,5,5.6,0,0,1.6,-E);
+    // north: two warehouses and the alley between them
+    bld(-18,68,13,25,12.5,{st:'brick',hue:'#94573c',top:'tank'});hall(18,68,13,25,0,8.6,{n:[[0,6]],s:[[0,6]],w:[[-6,5]]},{st:'metal',no:32,hue:'#6f8a5a'});
+    // north east: cold storage round a yard
+    bld(98,68,13,25,10,{st:'metal',hue:'#b8c4c4',top:'vents'});box('quay',81,68,4,16,-1,1.35);for(const q of[-1,1])box('quay',81,68+q*20.5,4,4.5,-1,q>0?1.35:0,q>0?0:1.35);box('trl',70.4,68,1.35,6.4,-.5,3.9,3.9,E);post('tank',57,86,5.5,-1,9);
+    cars(47.6,-84,0,['lastfare']);cars(-32.6,60,0,['warhorse']);cars(32.6,82,0,['tensile']);cars(-47.5,-86,0,['lastfare']);cars(-90,-41.4,E,['tensile']);cars(-6,-41.4,E,['lastfare']);cars(-10,95,E,['warhorse']);cars(68,-20,.2,['tensile','lastfare']);cars(100,-22,-.15,['warhorse','tensile']);
+    fence([[-49,0,14],[-28,-2,6.5,11.2],[31,-2,7],[-4,-6,5,11.2],[-80,-25,8]])},
+  barrels:[[-79,-56],[-81,-80],[-12,-66],[18,-70],[53,-50],[107,-50],[-60,8],[-100,-14],[4,-14],[20,6],[56,-16],[106,14],[-90,70],[-70,86],[-2,80],[2,54],[66,50],[74,90]],
+  spots:[[-40,0],[-40,-34],[40,-34],[40,0],[40,34],[-40,34],[0,34],[0,-34],[80,-34],[80,34],[-80,34],[-80,-34],[-40,-68],[40,-68],[40,68],[-40,68],[120,0],[120,-68],[120,68],[120,34],[120,-34],[-120,-68],[-120,68],[-120,-40],[0,102],[-80,102],[80,102],[40,102],[-40,102],[0,-102],[-80,-102],[80,-102],[40,-102],[-40,-102],[-80,-68],[0,-68],[0,68],[-98,-68],[18,-53],[-80,0],[80,2],[18,68],[-60,0,10],[-100,0,10],[-80,14,10],[22,-4,7],[10,4,7],[-16,-16,13],[-14,6,13],[80,-70.5,2],[81,68,2]],
+  stunts:[[[-40,19],[-28,19],[-6,19],[10,18],[24,4],[27,-14],[18,-19],[-6,-19],[-12,-8],[-20,-2],[-34,-2],[-60,-2],[-80,0]],[[-116,42],[-116,28],[-116,-18],[-98,-18],[-80,0],[-50,0],[-38,0]],[[-98,-34],[-98,-68],[-98,-102]],[[18,34],[18,68],[18,102]],[[34,-53],[0,-53],[-36,-53]]]};
+{const N=[[-38,19,0],[-4,19,5.6],[8,17,5.6],[22,2,5.6],[27,-15,5.6],[20,-19,6],[-7,-19,11.2],[-12,-4,11.2],[-116,38,0],[-116,28,0],[-116,-18,9],[-100,-18,9],[-80,0,9],[-60,0,9],[-40,0,0],[38,-2,0]],J=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[8,9],[9,10],[10,11],[11,12],[12,13],[13,14,1],[3,15,1]];foundry.web={N,J}}
+export const MAPS={kiln,breaker,deadstick,whiteout,tangle,foundry},MAPKEYS=Object.keys(MAPS);

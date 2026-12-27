@@ -1,0 +1,9 @@
+// The roads above: every stretch of every web can really be driven, each way it claims, by a light car and by the heaviest
+import {CARS,prepare} from '../js/cars.js';import {loadModels} from '../js/models.js';import {Body} from '../js/drive.js';import {ground,setMap,MAPS,way,floor,push} from '../js/arena.js';
+await loadModels();prepare();let bad=0;const wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+for(const m in MAPS){const W=MAPS[m].web;if(!W)continue;setMap(m);const out=[];const go=(A,B,k)=>{const y=Math.atan2(B[0]-A[0],B[1]-A[1]),b=new Body(CARS[k],true);b.place(A[0],A[1],y,A[2]+.3);let D=99;for(let i=0;i<60*14;i++){const v=b.v.length(),dx=B[0]-b.p.x,dz=B[1]-b.p.z;b.ctl.throttle=v>11?0:.8;b.ctl.steer=Math.max(-1,Math.min(1,wrap(Math.atan2(dx,dz)-b.yaw)*2.5));b.run(1/60);b.events.length=0;D=Math.hypot(dx,dz)+Math.abs(b.p.y-B[2]);if(D<4)return 0}return D};
+ for(const[a,b,one]of W.J)for(const[p,q]of one?[]:[[a,b],[b,a]])for(const k of['tensile','deadweight']){const D=go(W.N[p],W.N[q],k);if(D)out.push(k+' '+W.N[p]+' > '+W.N[q]+': '+D.toFixed(1)+' off')}
+ // and a route from anywhere to every pickup has no step in it that a car could not take
+ const {spots,spawns}=await import('../js/arena.js');let far=[];for(const s of spots){const r=way(spawns[3].x,spawns[3].z,0,s[0],s[1],s[2]);for(let i=1;i<r.length-1;i++)if(Math.abs((r[i][2]||0)-(r[i-1][2]||0))>9)far.push(s.map(v=>v.toFixed(0))+' via '+r[i]);const e=r.at(-1),d=r.at(-2)||e;if(s[2]>2&&Math.abs(d[2]-s[2])>7)far.push('end '+s.map(v=>v.toFixed(0))+' after '+d)}
+ if(out.length||far.length)bad++;console.log(out.length?'FAIL':'ok  ',MAPS[m].name+': '+W.J.length+' stretches of road, both ways',out.slice(0,12).join(' | '));console.log(far.length?'FAIL':'ok  ','  routes to every pickup',far.slice(0,8).join(' | '))}
+process.exit(bad?1:0);

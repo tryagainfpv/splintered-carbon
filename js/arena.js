@@ -1,8 +1,8 @@
 // Whichever arena is up: what is solid, how high the ground is, and what stops a bullet. The layouts are in maps.js.
 // Nothing here draws anything (see arenaart.js), so the game rules can be tested without a screen.
 import {clamp} from './util.js';
-import {MAPS,MAPKEYS,WATER,DISH} from './maps.js';
-export {MAPS,MAPKEYS,WATER,DISH};
+import {MAPS,MAPKEYS,WATER,DISH,PLAN} from './maps.js';
+export {MAPS,MAPKEYS,WATER,DISH,PLAN};
 
 export const EDGE=118;                       // edge() reaches this at the outer walls, whatever shape the arena is
 export let map='',ver=0,walls=[],corners=[],solids=[],rounds=[],barrels=[],spots=[],spawns=[],stunts=[],pit=0,spirals=[];
@@ -97,6 +97,19 @@ export function route(ax,az,bx,bz){
   const out=[];for(let k=T;k>=0&&out.length<400;k=from[k])out.push([mid(Math.floor(k/N)),mid(k%N)]);return out.reverse();
 }
 
+// ---- the roads above. An arena may bring a web: places [x,z,y], and which of them join (a third number: one way only). Those at y 0 stand
+// on the ground, and lead on from there. way() is route() for someone who may be up there, or wants to be
+export const lofty=(x,z,y)=>!!M.web&&x<320&&y>floor(x,z)+2.2,webbed=()=>!!M.web;
+function links(){const{N,J}=M.web,L=M.web.L=N.map(()=>[]),d=(a,b)=>Math.hypot(N[a][0]-N[b][0],N[a][1]-N[b][1],(N[a][2]-N[b][2])*1.5);for(const[a,b,one]of J){L[a].push([b,d(a,b)]);if(!one)L[b].push([a,d(a,b)])}for(let a=0;a<N.length;a++)for(let b=0;b<N.length;b++)if(a!==b&&!N[a][2]&&!N[b][2])L[a].push([b,d(a,b)*1.25+6]);return L}
+// the stretches of road someone at p could be on: which ends they lead to, and how far those are
+function onto(p,leave){const{N,J}=M.web;let best=1e9,out=[];for(const[a,b,one]of J){const A=N[a],B=N[b],dx=B[0]-A[0],dz=B[1]-A[1],t=clamp(((p[0]-A[0])*dx+(p[1]-A[1])*dz)/(dx*dx+dz*dz),0,1),y=A[2]+(B[2]-A[2])*t,D=Math.hypot(p[0]-A[0]-dx*t,p[1]-A[1]-dz*t)+Math.abs(p[2]-y)*4+(one?30:0);if(D<best){best=D;const e=k=>[k,Math.hypot(N[k][0]-p[0],N[k][1]-p[1])];out=one&&!leave?[e(a)]:[e(a),e(b)]}}return out}
+export function way(ax,az,ay,bx,bz,by){const U=lofty(ax,az,ay),W=lofty(bx,bz,by);if(!U&&!W)return route(ax,az,bx,bz);const{N}=M.web,L=M.web.L||links(),feet=(x,z)=>N.map((n,i)=>[i,Math.hypot(n[0]-x,n[1]-z)*1.25]).filter(([i])=>!N[i][2]),S=U?onto([ax,az,ay],1):feet(ax,az),T=new Map(W?onto([bx,bz,by],0):feet(bx,bz));
+  const g=N.map(()=>1e9),fr=N.map(()=>-1),done=new Set;for(const[i,d]of S)g[i]=d;let end=-1,eb=1e9;for(;;){let k=-1;for(let i=0;i<N.length;i++)if(!done.has(i)&&g[i]<1e9&&(k<0||g[i]<g[k]))k=i;if(k<0||g[k]>=eb)break;done.add(k);if(T.has(k)&&g[k]+T.get(k)<eb){eb=g[k]+T.get(k);end=k}for(const[b,d]of L[k])if(g[k]+d<g[b]){g[b]=g[k]+d;fr[b]=k}}
+  if(end<0)return route(ax,az,bx,bz);const I=[];for(let k=end;k>=0;k=fr[k])I.unshift(k);
+  // on the same stretch already: straight there
+  if(U&&W&&I.length===1&&Math.hypot(ax-bx,az-bz)<g[I[0]]+T.get(I[0]))return[[ax,az,ay],[bx,bz,by]];
+  const out=[[ax,az,ay]];let p=[ax,az,ay],low=!U;for(const k of I){const n=N[k];if(low&&!n[2])out.push(...route(p[0],p[1],n[0],n[1]).slice(1).map(q=>[q[0],q[1],0]));out.push(n);p=n;low=!n[2]}if(!W)out.push(...route(p[0],p[1],bx,bz).slice(1));out.push([bx,bz,by]);return out}
+
 // ---- changing arenas. Each is worked out once and kept
 const kept={},yardS=solids.slice(),yardR=rounds.slice();
 export function setMap(k){if(!MAPS[k])k='kiln';if(k===map)return;map=k;ver++;M=MAPS[k];walls=M.walls;pit=M.pit||0;stunts=M.stunts;let K=kept[k];
@@ -105,7 +118,7 @@ export function setMap(k){if(!MAPS[k])k='kiln';if(k===map)return;map=k;ver++;M=M
     corners=walls.map((a,i)=>{const b=walls[(i+1)%8],d=a[0]*b[1]-a[1]*b[0];return[(a[2]*b[1]-b[2]*a[1])/d,(b[2]*a[0]-a[2]*b[0])/d]}); // where wall i meets the next
     M.build({box,post,floor,spiral});
     barrels=M.barrels.map(([x,z],i)=>({i,x,z,r:.62,y:ground(x,z,1.5),gone:0}));spots=M.spots.map(([x,z,y])=>[x,z,ground(x,z,y??1)]);
-    spawns=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2;let r=60;while(edge(Math.cos(a)*r,Math.sin(a)*r)<EDGE-[27,40,24,34][i%4])r++;const x=Math.cos(a)*r,z=Math.sin(a)*r;for(let k=0;k<300;k++){const q=k*.12,X=x+Math.cos(k*2.4)*q,Z=z+Math.sin(k*2.4)*q;if(edge(X,Z)>EDGE-10)continue;let bad=0;push(X,floor(X,Z),Z,4.5,.5,3,()=>bad++);if(!bad&&ground(X,Z,3)<=floor(X,Z)+.1&&!spawns.some(s=>Math.hypot(s.x-X,s.z-Z)<9)){spawns.push({x:X,z:Z,yaw:Math.atan2(-X,-Z)});break}}}
+    spawns=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2;let r=60;while(edge(Math.cos(a)*r,Math.sin(a)*r)<EDGE-[27,40,24,34][i%4])r++;const x=Math.cos(a)*r,z=Math.sin(a)*r;for(let k=0;k<300;k++){const q=k*.12,X=x+Math.cos(k*2.4)*q,Z=z+Math.sin(k*2.4)*q;if(edge(X,Z)>EDGE-10)continue;let bad=0;push(X,floor(X,Z),Z,4.5,.5,3,()=>bad++);if(!bad&&ground(X,Z,3)<=floor(X,Z)+.1&&!spawns.some(s=>Math.hypot(s.x-X,s.z-Z)<9)){spawns.push({x:X,z:Z,yaw:M.city?[0,1,2,3].map(q=>q*E).sort((a,b)=>Math.min(1,ray(X,1.5,Z,X+Math.sin(b)*90,1.5,Z+Math.cos(b)*90))-Math.min(1,ray(X,1.5,Z,X+Math.sin(a)*90,1.5,Z+Math.cos(a)*90)))[0]:Math.atan2(-X,-Z)});break}}}
     survey();kept[k]={corners,solids,rounds,spirals,barrels,spots,spawns,grid,cost}}
   for(const p of pads){p.s=-1;p.y=-50;p.back=1;p.ns=-1}}
 setMap('kiln');

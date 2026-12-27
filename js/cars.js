@@ -78,6 +78,8 @@ function ramParts(){if(ramG)return ramG;const k=new Kit,s='#8d8a90';k.box(1.72,.
   for(let i=-3;i<=3;i++)k.tube(.055,.08,'#c9c4ba',i*.25,.24,.60).tube(.055,.08,'#c9c4ba',i*.25,-.24,.60);for(let i=-1;i<=1;i++)k.add(new THREE.ConeGeometry(.17,.42,4),'#b9b3aa',i*.56,0,.74,Math.PI/2,.0,0);return ramG=k.build()}
 const cache={};
 const rgbOf=pal=>q=>{const p=pal[q];return p[0]>1.01?p:p.map(v=>Math.pow(v,2.2)*.9+.002)};
+// the body, trim, glass and wheels of a vehicle with nobody in it, for cars that are only parked
+export function hulk(key){const c=CARS[key],s=c.s,g=parts(c),m=bodyMat(c);m.userData.u.uHurt.value=.55;const o=[];for(const[k,t]of[['B',m],['T',TM],['GL',GM]])for(const q of g[k]||[])o.push([q,t,new THREE.Matrix4,k==='T']);for(let i=0;i<4;i++){const q=i%2?-1:1,r=i>1;for(const w of g[r?'WR':'WF']||[])o.push([w,TM,new THREE.Matrix4().compose(new V(q*(r?s.trr:s.tr),(r?c.Rr:c.R)-.05,r?c.ra:c.fa),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,q<0?Math.PI:0,0)),new V(1,1,1)),1])}return o}
 function parts(c){if(cache[c.key])return cache[c.key];const m=MODELS[c.key],rgb=rgbOf(m.s.pal),o={};for(const n in m.g){const k=n.split('~')[0];(o[k]=o[k]||[]).push(geo(m,n,k==='B'||k==='GL'||k==='FB'||k==='RV'?null:rgb))}return cache[c.key]=o}
 // leather: a broad soft shine and only a little dust
 const LM=trimMat({gloss:.35,key:'leather',colour:'if(lit<.5){c*=mix(.86,1.,step(.40,ns(p*9.)));c=mix(c,c*1.25+.012,step(.80,ns(p*vec3(30.,30.,9.))));}'});

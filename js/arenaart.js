@@ -6,6 +6,7 @@ import {SLAG} from './maps.js';
 import {breaker,LOOKS} from './breakerart.js';
 import {field,FIELD} from './fieldart.js';
 import {snow,SNOW} from './snowart.js';
+import {tangle,foundry,CITY} from './cityart.js';
 import {N2} from './noise.js';
 import {toon,look} from './toon.js';
 import {Kit} from './cars.js';
@@ -107,7 +108,7 @@ export function build(scene){
   for(const k in icon){const kit=new Kit;icon[k](kit);geos[k]=kit.build()}
   const all=[...pads,...tutPads];for(const p of all){const o=new THREE.Group;o.position.set(p.x,p.y,p.z);const c=new THREE.Color(KIND[p.k]);o.add(new THREE.Mesh(bgeo,metal));p.ring=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:c.clone().multiplyScalar(2.6)}));p.ring.position.y=.17;o.add(p.ring);p.icon=new THREE.Mesh(geos[p.k],metal);p.icon.castShadow=true;p.icon.scale.setScalar(1.25);o.add(p.icon);p.cone=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.0,2.6,24,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{c:{value:c}},vertexShader:'varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;varying float y;void main(){float a=floor((1.-y)*6.)/6.;gl_FragColor=vec4(c*1.3,a*a*.34);}'}));p.cone.position.y=1.4;o.add(p.cone);scene.add(o);p.o=o}
   // ---- which arena is up
-  const run=f=>(...a)=>{const r=f(...a);return typeof r==='function'?{step:r}:r},MAKE={kiln:run(kilnArt),breaker:run(breaker),deadstick:field,whiteout:snow};Object.assign(LOOKS,FIELD,SNOW);const made={};let now=null;
+  const run=f=>(...a)=>{const r=f(...a);return typeof r==='function'?{step:r}:r},MAKE={kiln:run(kilnArt),breaker:run(breaker),deadstick:field,whiteout:snow,tangle,foundry};Object.assign(LOOKS,FIELD,SNOW,CITY);const made={};let now=null;
   const show=()=>{for(const k in made)made[k].g.visible=k===map;if(!made[map]){const g=new THREE.Group;scene.add(g);made[map]={g,...MAKE[map](g,wall,metal)};for(const b of barrels){b.m=new THREE.Mesh(bg,metal);b.m.castShadow=true;b.m.position.set(b.x,b.y,b.z);b.m.rotation.y=b.i;g.add(b.m)}g.traverse(o=>{o.matrixAutoUpdate=o===g||barrels.some(b=>b.m===o)||!!o.userData.moves;if(!o.matrixAutoUpdate)o.updateMatrix()})}
     now=made[map];const L=art.look=LOOKS[map];SUN.copy(L.sun);look.rim.value.set(...L.rim);look.streak.value.set(...L.streak)};
   const art={KIND,geos,metal,show,air:()=>now?.air||NONE,step(t,fx,cam,dt){now?.step(t,fx,dt,cam);for(const p of all){const up=!p.back;p.o.visible=up||p.s===undefined;if(p.o.position.x!==p.x||p.o.position.z!==p.z||p.o.position.y!==p.y)p.o.position.set(p.x,p.y,p.z);p.icon.visible=p.cone.visible=up;if(p.k1!==p.k){p.k1=p.k;p.icon.geometry=geos[p.k];p.cone.material.uniforms.c.value=new THREE.Color(KIND[p.k])}p.ring.material.color.set(KIND[p.k]).multiplyScalar(up?2.6:.12);if(up){p.icon.position.y=1.35+Math.sin(t*2+p.i)*.14;p.icon.rotation.y=t*1.6+p.i;p.o.scale.setScalar(p.grow=Math.min(1,(p.grow??1)+dt*4))}else p.grow=.05}}};

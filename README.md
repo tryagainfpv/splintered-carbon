@@ -1,6 +1,6 @@
 # Splintered Carbon
 
-Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, four arenas, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
+Vehicular combat for up to eight players, in the browser. An original game with ten armed vehicles, six arenas, bots at four difficulty levels, free for all and team matches. Three.js, cel shaded, no server of its own.
 
 ![A car going up in flames](docs/explosion.jpg)
 
@@ -36,12 +36,18 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 | Breaker Bay | A ship-breaking beach. A freighter cut in half that you can drive through, or jump across, a slipway, and a pier over the shallows |
 | Deadstick Field | A dead airbase. A control tower with a ramp that winds round it to the top, three green domed hangars, wrecked jets, helicopters and a transport to drive through, and aircraft that still fly over |
 | Whiteout Array | A radio telescope in the snow under the northern lights. The dish is a bowl to drive in, with a station roof, a pipe bridge and a hill around it |
+| The Tangle | A motorway junction at night. Two levels of overpass with drive-through garages on them, two underpasses, and a car park underneath |
+| Foundry Row | Eight blocks of an industrial quarter by day. Streets, alleys, warehouses and a foundry to drive through, a loading dock, and a building site with two floors |
 
 ![Breaker Bay](docs/breaker.jpg)
 
 ![Deadstick Field](docs/deadstick.jpg)
 
 ![Whiteout Array](docs/whiteout.jpg)
+
+![The Tangle](docs/tangle.jpg)
+
+![Foundry Row](docs/foundry.jpg)
 
 The aircraft are original designs, modelled in Blender by `models/aircraft.py`.
 
@@ -71,14 +77,18 @@ Guns never run dry, but they overheat. Everything else comes from pickups. There
 | Weapon | What it does |
 |---|---|
 | Heat seekers | Chase a target. A hard slide shakes them |
-| Flamethrower | Short range, high damage |
+| Flamethrower | High damage, reaches 45 m |
 | Blast rounds | Explosive bullets for eight seconds |
 | Rail gun | Charges, then goes through everyone in line |
 | Mines | Dropped behind you |
 | EMP | Weapons and special down for eight seconds, armor halved |
-| Acid spray | Light damage that sticks for a few seconds |
-| Javelin | Goes up, then you fly it down with either stick |
+| Acid spray | Light damage that sticks for a few seconds, reaches 54 m |
+| Javelin | Goes up, then you fly it down with either stick. Look at someone until it locks, then hold the right trigger. Nobody can hurt you while it flies |
 | Battering ram | Seven seconds. Boost into someone to launch them |
+
+A wreck counts for whoever did the most damage to it. If someone else struck the last blow, the screen says who finished the job.
+
+In arenas with roads above the ground, bots find their way with a web of joined places, `web` in `js/maps.js`. `tests/web.mjs` drives every stretch of it.
 
 ## Multiplayer
 
@@ -93,7 +103,7 @@ Browsers connect directly with [PeerJS](https://peerjs.com), so players can see 
 | `js/cardata.js` | The packed models. Made by `models/pack.py` |
 | `js/maps.js` | The layout of each arena, and where pickups can appear |
 | `js/arena.js` | What is solid, how high the ground is, finding a way around |
-| `js/arenaart.js`, `js/breakerart.js`, `js/fieldart.js`, `js/snowart.js` | How the arenas look. `js/scenery.js` and `js/noise.js` hold what they share |
+| `js/arenaart.js`, `js/breakerart.js`, `js/fieldart.js`, `js/snowart.js`, `js/cityart.js` | How the arenas look. `js/scenery.js` and `js/noise.js` hold what they share |
 | `js/craft.js`, `js/craftdata.js` | The aircraft: paint, wear, whole or wrecked; and their packed models |
 | `js/physics.js` | Infini-Rally's physics. `EASY` at the top sets grip, lean and how firmly slides are caught |
 | `js/drive.js`, `js/world.js`, `js/deck.js` | Fit that physics to this arena |
