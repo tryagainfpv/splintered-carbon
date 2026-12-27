@@ -103,4 +103,10 @@ function Look.wheel(pal: any, key: { number }): Color3
 	return ready(pal)[key[1] + 1][(if math.abs(d.x) > 0.55 then 3 else 1) * UPS + 4]
 end
 
+-- a body that cannot be repainted as it turns: roof in the sun, sides half in it, the underneath dark
+function Look.still(pal: any, key: { number }): Color3
+	local d = DIRS[key[2] + 1]
+	return ready(pal)[key[1] + 1][(if d.y > 0.5 then 4 elseif d.y > -0.4 then 3 else 1) * UPS + clamp(floor((d.y * 0.5 + 0.5) * (UPS - 1) + 0.5), 0, UPS - 1) + 1]
+end
+
 return Look

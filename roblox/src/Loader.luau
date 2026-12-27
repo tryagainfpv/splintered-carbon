@@ -8,6 +8,30 @@ local S = 3.5 -- studs to the metre
 
 local Loader = { S = S }
 
+-- Roblox lets a player's machine hold only a few editable meshes and pictures at a time. So each one is built, turned into
+-- fixed content, and thrown away before the next. A slot can take a moment to come free
+local function slot(make: () -> any, tries: number): any
+	for i = 1, tries do
+		local o = make()
+		if o then
+			return o
+		end
+		if i < tries then
+			task.wait(0.05)
+		end
+	end
+	return nil
+end
+local function freeze(o: any, what: string): any
+	local result, content = AssetService:CreateDataModelContentAsync(Content.fromObject(o))
+	if result ~= Enum.CreateContentResult.Success then
+		error("Roblox would not keep " .. what .. ": " .. tostring(result))
+	end
+	o:Destroy()
+	return content
+end
+local OPTIONS = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise }
+
 local function flat(part: any)
 	part.Anchored = true
 	part.CanCollide = false
@@ -23,13 +47,13 @@ Loader.flat = flat
 function Loader.copy(m: any): any
 	local q = m.part:Clone()
 	local ok, has = pcall(function()
-		return q.MeshContent.Object ~= nil
+		return q.MeshContent.SourceType ~= Enum.ContentSourceType.None
 	end)
 	if ok and has then
 		return q
 	end
 	q:Destroy()
-	q = AssetService:CreateMeshPartAsync(Content.fromObject(m.mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	q = AssetService:CreateMeshPartAsync(m.content, OPTIONS)
 	flat(q)
 	q.Name, q.Color, q.Transparency, q.Material, q.Size = m.part.Name, m.part.Color, m.part.Transparency, m.part.Material, m.part.Size
 	return q
@@ -45,7 +69,7 @@ local function unsqueeze(b: buffer, size: number): buffer
 	error("could not unpack: " .. tostring(out))
 end
 
-export type Made = { name: string, group: string, part: any, mesh: any, c: vector, item: any, ids: { number }, keys: { { number } } }
+export type Made = { name: string, group: string, part: any, mesh: any, c: vector, item: any, ids: { number }, keys: { { number } }, content: any }
 
 function Loader.load(progress: (number, string) -> ()): (any, any)
 	local last = os.clock()
@@ -66,6 +90,7 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 	breathe()
 
 	local textures: { [string]: any } = {}
+	local largest = 1024
 	local made: { Made } = {}
 	local raws: { [any]: buffer } = {}
 	for i, it in Pack.items do
@@ -83,12 +108,37 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 			for k = 0, n - 1 do
 				buffer.writeu32(px, k * 4, pal[buffer.readu8(raw, 768 + k) + 1])
 			end
-			local im = AssetService:CreateEditableImage({ Size = Vector2.new(it.w, it.h) })
-			if not im then
-				error("Roblox would not make a picture (out of memory for editable images)")
+			-- as large as Roblox allows: if there is never room for one this size, halve it
+			local w, h = it.w, it.h
+			while true do
+				if w <= largest then
+					local im = slot(function()
+						return AssetService:CreateEditableImage({ Size = Vector2.new(w, h) })
+					end, 20)
+					if im then
+						im:WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), px)
+						textures[it.name] = freeze(im, "a picture")
+						break
+					end
+					largest = w // 2
+					if largest < 128 then
+						error("Roblox had no room for a picture (" .. it.name .. ")")
+					end
+					warn("Splintered Carbon: no room for a picture of " .. w .. ", trying " .. largest)
+				end
+				local W, H = w // 2, h // 2
+				local small = buffer.create(W * H * 4)
+				for y = 0, H - 1 do
+					for x = 0, W - 1 do
+						for c = 0, 3 do
+							local a = (y * 2 * w + x * 2) * 4 + c
+							buffer.writeu8(small, (y * W + x) * 4 + c, (buffer.readu8(px, a) + buffer.readu8(px, a + 4) + buffer.readu8(px, a + w * 4) + buffer.readu8(px, a + w * 4 + 4)) // 4)
+						end
+					end
+				end
+				w, h, px = W, H, small
+				breathe()
 			end
-			im:WritePixelsBuffer(Vector2.zero, Vector2.new(it.w, it.h), px)
-			textures[it.name] = im
 		else
 			raws[it] = raw
 		end
@@ -96,11 +146,35 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		breathe()
 	end
 
-	local function build(it: any): Made
+	-- live: keep it editable, so that its colours can change. nil if there is no room for that
+	local kept: { [any]: any } = {}
+	local function place(it: any, content: any): any
+		local part: any = AssetService:CreateMeshPartAsync(content, OPTIONS)
+		flat(part)
+		part.Name = it.name
+		if it.rgb then
+			part.Color = Color3.fromRGB(it.rgb[1], it.rgb[2], it.rgb[3])
+		end
+		if it.tex then
+			part.TextureContent = textures[it.tex]
+		end
+		return part
+	end
+	local function build(it: any, live: boolean?): Made?
+		if not live and kept[it] then
+			local m = table.clone(kept[it])
+			m.part = place(it, m.content)
+			return m
+		end
 		local raw, k = raws[it], S / it.scale
-		local m = AssetService:CreateEditableMesh()
+		local m = slot(function()
+			return AssetService:CreateEditableMesh()
+		end, if live then 6 else 60)
 		if not m then
-			error("Roblox would not make a mesh (out of memory for editable meshes)")
+			if live then
+				return nil
+			end
+			error("Roblox had no room for a mesh (" .. it.group .. " " .. it.name .. ")")
 		end
 		local V, nv = table.create(it.nv), it.nv
 		for v = 0, nv - 1 do
@@ -139,7 +213,7 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 				else
 					local key = { buffer.readu8(raw, a), buffer.readu8(raw, a + 1) }
 					keys[c + 1] = key
-					ids[c + 1] = m:AddColor(if wheel then Look.wheel(Pack.cars[it.group].pal, key) else Color3.new(0.2, 0.2, 0.2), 1)
+					ids[c + 1] = m:AddColor(if wheel then Look.wheel(Pack.cars[it.group].pal, key) else Look.still(Pack.cars[it.group].pal, key), 1)
 				end
 			end
 			o += it.nc * wide
@@ -154,18 +228,15 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 				end
 			end
 		end
-		local part: any = AssetService:CreateMeshPartAsync(Content.fromObject(m), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
-		flat(part)
-		part.Name = it.name
-		if it.rgb then
-			part.Color = Color3.fromRGB(it.rgb[1], it.rgb[2], it.rgb[3])
-		end
-		if it.tex then
-			part.TextureContent = Content.fromObject(textures[it.tex])
-		end
+		local content = if live then Content.fromObject(m) else freeze(m, "a mesh")
+		local part = place(it, content)
 		last = os.clock() - 1
 		breathe()
-		return { name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it, ids = ids, keys = keys }
+		local out: Made = { content = content, name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it, ids = ids, keys = keys }
+		if not live then
+			kept[it] = out
+		end
+		return out
 	end
 	Loader.build = build
 
@@ -184,7 +255,7 @@ function Loader.load(progress: (number, string) -> ()): (any, any)
 		end
 	end
 	for i, it in jobs do
-		table.insert(made, build(it))
+		table.insert(made, build(it) :: Made)
 		progress(0.45 + 0.4 * i / #jobs, "Building the plant")
 	end
 	return made, plans

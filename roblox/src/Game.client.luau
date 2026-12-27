@@ -186,14 +186,14 @@ local okay, failure = xpcall(function()
 	local shadowSize = fx.shadow.part.Size
 	local function model(key: string): any
 		local plan, info = plans[key], Pack.cars[key]
-		local M: any = { body = {}, wheels = {}, back = {}, all = {}, info = info, spin = {}, turn = 0 }
-		local paint = {}
+		local M: any = { body = {}, wheels = {}, back = {}, all = {}, info = info, spin = {}, turn = 0, wait = {} }
 		local wheelParts = {}
 		for _, it in plan do
 			local m = Loader.build(it)
 			if it.name == "body" then
-				table.insert(paint, { mesh = m.mesh, ids = m.ids, keys = m.keys })
-				table.insert(M.body, { m.part, CFrame.new(m.c * S) })
+				local slot = { m.part, CFrame.new(m.c * S) }
+				table.insert(M.body, slot)
+				table.insert(M.wait, { it = it, slot = slot, at = #M.all + 1 })
 			elseif it.name == "ink" then
 				m.part.Color = Color3.fromRGB(11, 7, 13)
 				table.insert(M.body, { m.part, CFrame.new(m.c * S) })
@@ -224,7 +224,25 @@ local okay, failure = xpcall(function()
 		local sh = Loader.copy(fx.shadow)
 		sh.Color, sh.Transparency, sh.Parent = Color3.fromRGB(52, 30, 58), 0.3, world
 		M.shadow = sh
-		M.paint = Look.painter(info.pal, paint)
+		M.paint = function() end
+		-- once everything else is built: swap the body for one whose light can move, if there is room
+		function M.wake()
+			local paint = {}
+			for _, q in M.wait do
+				local m = Loader.build(q.it, true)
+				if m then
+					local old = q.slot[1]
+					m.part.Transparency, m.part.Parent = old.Transparency, world
+					q.slot[1], M.all[q.at] = m.part, m.part
+					old:Destroy()
+					table.insert(paint, { mesh = m.mesh, ids = m.ids, keys = m.keys })
+				end
+			end
+			if #paint > 0 then
+				M.paint = Look.painter(info.pal, paint)
+			end
+			return #paint == #M.wait
+		end
 		function M.show(on: boolean)
 			for _, q in M.all do
 				q.Transparency = if on then 0 else 1
@@ -304,6 +322,13 @@ local okay, failure = xpcall(function()
 	for i, n in { "Mags", "Tin Preacher", "Skid Row" } do
 		progress(0.86 + 0.045 * i, "Rolling out the cars")
 		driver(n, "lastfare", true)
+	end
+	progress(0.98, "Lighting the cars")
+	for _, f in list do
+		if not f.m.wake() then
+			warn("Splintered Carbon: no room to light every car as it turns")
+			break
+		end
 	end
 	local function mid(f: any): vector
 		return f.b.p + vec(0, f.spec.roof * 0.5, 0)
@@ -1133,8 +1158,9 @@ if not okay then
 	note.Size = UDim2.fromScale(0.86, 0.4)
 	note.Position = UDim2.fromScale(0.5, 0.7)
 	local s = tostring(failure)
-	if string.find(s, "Editable") or string.find(s, "editable") or string.find(s, "API") or string.find(s, "permission") then
-		note.Text = "Roblox stopped this place from building its meshes.\nIn Studio, open File, Experience Settings, Security, and turn on Allow Mesh / Image APIs. Then press Play again.\n\n" .. string.sub(s, 1, 300)
+	local low = string.lower(string.split(s, "\n")[1])
+	if string.find(low, "permission") or string.find(low, "enable") or string.find(low, "not allowed") then
+		note.Text = "Roblox stopped this place from building its meshes.\nIn Studio, open File, Experience Settings, Security, and turn on Allow Mesh / Image APIs. Then press Play again. If it is on already, please send me this:\n\n" .. string.sub(s, 1, 400)
 	else
 		note.Text = "Something went wrong. Please send me this:\n\n" .. string.sub(s, 1, 500)
 	end
