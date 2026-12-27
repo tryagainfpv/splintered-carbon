@@ -1,0 +1,1 @@
+cd /home/claude/rbx; python3 test/tex.py $1; shift; cp test/draw2.mjs ../combat/tests/_d.mjs;cd ../combat;THREE=$(dirname $(find /home/claude/combat -name three.module.js -not -path '*/node_modules/*'|head -1)) node tests/_d.mjs "$@";rm tests/_d.mjs

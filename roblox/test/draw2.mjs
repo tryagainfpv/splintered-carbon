@@ -1,0 +1,6 @@
+// Draws what the Roblox code put on screen: flat colours only, one-sided faces, counterclockwise in front, as Roblox does
+import {launch} from './drv.mjs';import fs from 'fs';const D='/home/claude/rbx/';const names=process.argv.slice(2);
+const b=await launch(),p=await b.newPage({viewport:{width:1200,height:675}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>/error/i.test(m.type())&&console.log(m.text()));
+await p.route('http://x.test/**',r=>{const u=new URL(r.request().url()).pathname;if(u==='/')return r.fulfill({contentType:'text/html',body:`<body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script><script type="module" src="/d.js"></script>`});if(u==='/d.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(D+'test/draw_page2.js')});const f=u.startsWith('/three/')?process.env.THREE+u.slice(6):D+u.slice(1);return r.fulfill({contentType:/js$/.test(f)?'text/javascript':/png$/.test(f)?'image/png':'text/plain',body:fs.readFileSync(f)})});
+await p.goto('http://x.test/');await p.waitForFunction('window.ready',null,{timeout:120000});
+for(const n of names){const t=await p.evaluate(n=>show(n),n);console.log(n,t);await p.evaluate(n=>hud(n),n);await p.screenshot({path:D+'test/shot_'+n+'.jpg',type:'jpeg',quality:88})}await b.close();process.exit()

@@ -1,0 +1,4 @@
+C.save.at = table.find(cr({ path = "Arena" }).KEYS, MAPS[1]) C.save.lv = 3 C.pick(MAPCAR or "crusher") C.enter() tick(30) COST, FRAMES = 0, 0 local st = realos.clock() local R = math.random
+tick(60 * 100, function(i) local q = i % 700 if i % 90 == 0 then keys = {} keys.W = R() < 0.8 keys.S = not keys.W keys.A = R() < 0.3 keys.D = R() < 0.3 keys.J = R() < 0.5 keys.K = R() < 0.4 keys.F = false keys.LeftShift = R() < 0.3 end local me = C.G.me if me and i % 120 == 0 then me.want.sp = true me.am[cr({ path = "Rules" }).WK[R(9)]] = 3 me.sp = 1 C.G:cycle(me, 1) end end) keys = {}
+local w, l, off = 0, 0, 0 for _, f in SG:list() do w += SG:score(f.id)[1] l += SG:score(f.id)[2] off = math.max(off, vector.magnitude(f.b.p - C.G.f[f.id].b.p)) end
+print(MAPS[1], "wrecks", w, "losses", l, "furthest apart", math.floor(off * 10) / 10, string.format("%.2f ms a frame", COST / FRAMES * 1000), "round", SG.round, "now", C.Stage.now.key)

@@ -1,0 +1,5 @@
+print("client up. meshes", #MESHES, "most alive", PEAK, "mode", C.mode())
+tick(30) print("title: fighters", #C.G:list(), "server", #SG:list())
+C.pick("tensile") tick(20) C.enter() tick(120)
+local me = _CL().G.me print("in: me", me and me.name, me and me.car, "id", me and me.id, "dead", me and me.dead, "fighters", #C.G:list(), "map", C.Stage.now.key, "round", SG.round)
+keys.W = true tick(180) keys.W = false print("after 3 s of gas", me.b.p, "server thinks", SG.f[me.id].b.p, "hp", me.hp, SG.f[me.id].hp)

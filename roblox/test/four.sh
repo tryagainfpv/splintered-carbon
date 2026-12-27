@@ -1,0 +1,1 @@
+cd /home/claude/rbx; for k in $1; do python3 test/run2.py test/t2.luau $k,kiln | tail -6 | grep . ; sh test/draw2.sh Cars,$k,kiln play1 play2 play3 2>&1 | grep tris; for i in 1 2 3; do mv test/shot_play$i.jpg /tmp/${k}_$i.jpg; done; done
