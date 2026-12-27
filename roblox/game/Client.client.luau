@@ -786,7 +786,7 @@ local function main()
 		elseif G.me and not G.me.dead then
 			table.insert(near, 1, G.me)
 		end
-		snd:engines(near)
+		snd:step(dt, near, if mode ~= "title" and G.me and not G.me.dead then G.me else nil, G:list(), F, if Stage.now.key == "deadstick" then Stage.rotor else nil, ({ whiteout = 0.6, deadstick = 0.3, breaker = 0.25 } :: any)[Stage.now.key] or 0)
 		dark *= exp(-2.6 * dt)
 		zap *= exp(-3 * dt)
 		local me = G.me
@@ -846,6 +846,8 @@ local function main()
 				me.am[w], me.sel = 9, w
 			elseif k == GO.Zero then
 				me.sp = 1
+			elseif k == GO.Minus then
+				snd:report()
 			elseif k == GO.RightBracket then
 				local b, d = nil :: any, 1e9
 				for _, f in G:list() do

@@ -285,6 +285,10 @@ function Stage.life(fx: any, dt: number, t: number, eye: vector)
 			local h = HELI[name]
 			local a, r = h.a + t * h.w * h.dir, h.r + sin(t * 0.13 + h.a) * 9
 			local cf = CFrame.new((h.x + cos(a) * r) * S, (h.y + sin(t * 0.31 + h.a) * 3) * S, (h.z + sin(a) * r * 0.86) * S) * CFrame.fromEulerAnglesYXZ(0.13 + sin(t * 0.7) * 0.02, math.atan2(-sin(a) * h.dir, cos(a) * 0.86 * h.dir), h.dir * 0.17 + sin(t * 0.9 + h.a) * 0.03)
+			local at = (cf.Position / S) :: any
+			if not Stage.rotor or name == "gunship" or vector.magnitude(at - eye) < vector.magnitude(Stage.rotor - eye) then
+				Stage.rotor = at
+			end
 			for _, q in L do
 				View.put(q.part, if q.spin then cf * CFrame.new(0, 0, h.mast * S) * CFrame.Angles(0, t * 19, 0) * CFrame.new((q.c - v(0, 0, h.mast)) * S) else cf * CFrame.new(q.c * S))
 			end
