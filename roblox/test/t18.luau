@@ -17,7 +17,7 @@ for n, k in { @@ } do
 	local b = f.b
 	local function w(x, y, zz) return b.p + b.l * x + b.u * y + b.f * zz end
 	for name, v in { front = { 3.1, 1.55, 4.6 }, rear = { -2.6, 2.1, -5.0 }, side = { 5.4, 1.2, 0 }, top = { -1.8, 4.2, 3.4 } } do
-		C.cam.CFrame = CFrame.lookAt(w(v[1] * z, v[2] * z, v[3] * z) * 3.5, w(0, 0.62 * z, 0) * 3.5) C.cam.FieldOfView = 50 client(function() C.Stage.step(C.cam.CFrame, 1) f.m.pose(f, 0, false, false) C.View.flush() end) look(k .. "_" .. name)
+		C.cam.CFrame = CFrame.lookAt(w(v[1] * z, v[2] * z, v[3] * z) * 3.5, w(0, 0.62 * z, 0) * 3.5) C.cam.FieldOfView = 50 client(function() C.Stage.step(C.cam.CFrame, 1) f.m.pose(f, 0, false, false) C.View.flush() for _, q in C.fx.P do if q.part then q.part.Transparency = 1 end end end) look(k .. "_" .. name)
 	end
 end
 print("done")
