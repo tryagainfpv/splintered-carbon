@@ -68,7 +68,8 @@ end
 function View.new(key: string, team: number): any
 	local pack, world, spec = View.pack, View.world, Specs[key]
 	local M: any = { near = {}, away = {}, always = {}, wheels = {}, back = {}, all = {}, far = false, on = false, ghost = 1, scorch = 0, turn = 0, gs = 0, shT = 0, shade = false, ver = 0, blinkOn = true }
-	local pieces: any = { near = {}, far = {} }
+	-- the tints of all its pieces
+	local coats: { any } = {}
 	local wheels: any = {}
 	local function keep(part: any)
 		part.CFrame = AWAY
@@ -77,12 +78,11 @@ function View.new(key: string, team: number): any
 	end
 	for _, it in View.plans[key] do
 		local m = pack.build(it)
-		if it.dir then
-			table.insert(pieces[it.name], { part = m.part, dir = it.dir + 1, it = it, tint = pack.tint(it) })
+		if it.name == "near" or it.name == "far" then
 			table.insert(if it.name == "near" then M.near else M.away, { m.part, CFrame.new(m.c * S), it.part or "body" })
 			keep(m.part)
 		elseif it.name == "ink" then
-			m.part.Color = INK
+			m.part.Color = Look.dim(INK)
 			table.insert(M.near, { m.part, CFrame.new(m.c * S), "body" })
 			keep(m.part)
 		elseif it.name == "glow" then
@@ -97,14 +97,11 @@ function View.new(key: string, team: number): any
 			if string.sub(it.name, 1, 4) == "spin" then
 				table.insert(M.near, { m.part, CFrame.new(m.c * S), it.name })
 				table.insert(M.all, m.part)
-				M.wheelParts = M.wheelParts or {}
-				table.insert(M.wheelParts, m.part)
 				m.part.CFrame = AWAY
 				m.part.Parent = world
 			end
 		end
 	end
-	M.wheelParts = M.wheelParts or {}
 	local used: any = {}
 	local function wheel(i: number, z: number)
 		local q: any = { i = i, z = z }
@@ -113,7 +110,6 @@ function View.new(key: string, team: number): any
 			local part = if used[m] then Loader.copy(m) else m.part
 			used[m] = true
 			keep(part)
-			table.insert(M.wheelParts, part)
 			q[if far == "" then 1 else 2] = part
 			q[if far == "" then 3 else 4] = CFrame.Angles(0, if i % 2 == 0 then pi else 0, 0) * CFrame.new(m.c * S)
 		end
@@ -131,13 +127,18 @@ function View.new(key: string, team: number): any
 		end
 	end
 	local sh = Loader.copy(View.shadow)
-	sh.Color, sh.Transparency, sh.CFrame, sh.Parent = Color3.fromRGB(52, 30, 58), 0.3, AWAY, world
+	sh.Color, sh.Transparency, sh.CFrame, sh.Parent = Look.dim(Color3.fromRGB(52, 30, 58)), 0.3, AWAY, world
 	M.shadow = sh
 	local strip: any = Instance.new("Part")
 	Loader.flat(strip)
 	strip.Material, strip.Size, strip.CFrame, strip.Parent = Enum.Material.Neon, Vector3.new(1.1 * S * spec.W, 0.05 * S, 0.24 * S), AWAY, world
 	M.strip, M.stripAt = strip, CFrame.new(0, (pack.meta.cars[key].strip[1] + 0.03) * S, pack.meta.cars[key].strip[2] * S)
-	local near, far = Look.painter(pieces.near), Look.painter(pieces.far)
+	for _, q in M.all do
+		local c = q:FindFirstChildOfClass("SurfaceAppearance")
+		if c then
+			table.insert(coats, c)
+		end
+	end
 
 	function M.team(t: number)
 		M.side = t
@@ -148,20 +149,6 @@ function View.new(key: string, team: number): any
 		end
 	end
 	M.team(team)
-	-- a new arena: a new light on everything
-	local function relight()
-		M.ver = Look.ver
-		for _, L in pieces do
-			for _, q in L do
-				q.tint = pack.tint(q.it)
-			end
-		end
-		local c = Look.wheelTint()
-		for _, q in M.wheelParts do
-			q.Color = c
-		end
-		M.again = true
-	end
 	local function hide()
 		for _, q in M.all do
 			q.CFrame = AWAY
@@ -260,7 +247,8 @@ function View.new(key: string, team: number): any
 			return
 		end
 		if M.ver ~= Look.ver then
-			relight()
+			-- a new arena: a new light
+			M.ver, M.again = Look.ver, true
 		end
 		local b, s = f.b, spec
 		local cf = CFrame.fromMatrix(b.p * S, b.l, b.u, b.f)
@@ -285,7 +273,6 @@ function View.new(key: string, team: number): any
 		local isFar = D > View.FAR - (if M.far then 6 else 0)
 		if isFar ~= M.far then
 			M.far = isFar
-			M.again = true
 			for _, q in if isFar then M.near else M.away do
 				put(q[1], AWAY)
 			end
@@ -347,9 +334,20 @@ function View.new(key: string, team: number): any
 		else
 			put(sh, AWAY)
 		end
-		local paint = if isFar then far else near
-		paint(b.l, b.u, b.f, M.shade, M.scorch, M.again == true)
-		M.again = false
+		-- into the shade and out of it takes a moment
+		local dark = M.dark or 0
+		local to = if M.shade then 1 else 0
+		if dark ~= to then
+			dark = if dark < to then min(to, dark + dt * 6) else max(to, dark - dt * 6)
+			M.dark, M.again = dark, true
+		end
+		if M.again then
+			M.again = false
+			local c = Look.car(dark, M.scorch)
+			for _, q in coats do
+				q.Color = c
+			end
+		end
 		if brake ~= M.braking then
 			M.braking = brake
 			for _, q in M.back do
@@ -384,7 +382,6 @@ function View.new(key: string, team: number): any
 		put(M.rm[2], c * CFrame.new(0, 0, 0.66 * S))
 		M.rm[2].Color = if hot then Color3.fromRGB(255, 226, 150) else Color3.fromRGB(255, 90, 28)
 	end
-	relight()
 	return M
 end
 return View

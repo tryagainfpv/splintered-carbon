@@ -31,6 +31,13 @@ function Ui.text(parent: any, s: string, x: UDim2, size: UDim2, ax: number, ay: 
 	t.TextStrokeColor3, t.TextStrokeTransparency, t.Parent = Ui.INK, 0.5, parent
 	return t
 end
+-- the title, as drawn: 1024 by 476. w: how wide it stands
+function Ui.logo(parent: any, content: any, x: UDim2, w: number, ax: number, ay: number): any
+	local im: any = Instance.new("ImageLabel")
+	im.Position, im.Size, im.AnchorPoint, im.BackgroundTransparency, im.BorderSizePixel = x, UDim2.fromOffset(w, math.round(w * 476 / 1024)), Vector2.new(ax, ay), 1, 0
+	im.ImageContent, im.Parent = content, parent
+	return im
+end
 function Ui.para(parent: any, s: string, x: UDim2, size: UDim2, px: number, col: Color3?): any
 	local t = Ui.text(parent, s, x, size, 0, 0, px, col or Ui.DIM, L)
 	t.FontFace, t.TextWrapped, t.TextYAlignment = Ui.BODY, true, Enum.TextYAlignment.Top

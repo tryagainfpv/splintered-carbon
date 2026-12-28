@@ -21,11 +21,11 @@ function Menu.new(x: any): any
 	local self: any = setmetatable({ x = x, screen = "", cars = {}, garage = {}, tab = "Audio", catch = nil, rows = {} }, Menu)
 	local gui = x.gui
 	-- ---- the first screen
-	local p = Ui.box(gui, U(0, 48, 0.5, 34), O(620, 470), 0, 0.5, Ui.INK, 0.12)
+	local p = Ui.box(gui, U(0, 48, 0.5, 62), O(620, 470), 0, 0.5, Ui.INK, 0.12)
 	p.Visible, p.ZIndex = false, 10
 	self.front = p
-	local t = Ui.text(p, 'SPLINTERED <font color="#FF4B2B">CARBON</font>', O(22, 8), O(576, 60), 0, 0, 52)
-	t.RichText = true
+	-- the title stands on the upper edge
+	Ui.logo(p, x.picture("logo"), O(310, 72), 400, 0.5, 1)
 	self:grid(p, 22, 78, 5, 111, 44, 117, 49)
 	self.cn, self.ck = Ui.text(p, "", O(22, 178), O(400, 44), 0, 0, 36), Ui.text(p, "", O(22, 218), O(576, 22), 0, 0, 18, Ui.DIM)
 	self.cl, self.cs = Ui.para(p, "", O(22, 242), O(576, 26), 19, Ui.BONE), Ui.para(p, "", O(22, 268), O(576, 48), 18, Ui.ACID)

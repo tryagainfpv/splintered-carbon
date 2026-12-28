@@ -82,6 +82,9 @@ function Loader.copy(m: any): any
 	q:Destroy()
 	q = AssetService:CreateMeshPartAsync(m.content, OPTIONS)
 	flat(q)
+	for _, c in m.part:GetChildren() do
+		c:Clone().Parent = q
+	end
 	q.Name, q.Color, q.Transparency, q.Material, q.Size = m.part.Name, m.part.Color, m.part.Transparency, m.part.Material, m.part.Size
 	return q
 end
@@ -96,7 +99,10 @@ local function unsqueeze(b: buffer, size: number): buffer
 	error("could not unpack: " .. tostring(out))
 end
 
-export type Made = { name: string, group: string, part: any, mesh: any, c: vector, item: any, ids: { number }, keys: { { number } }, content: any }
+-- pictures that must stay as they are drawn, because a tinted surface looks at them for as long as it is there
+Loader.held = {}
+
+export type Made = { name: string, group: string, part: any, mesh: any, c: vector, item: any, content: any }
 
 -- One pack of pieces: a folder with a list of what is in it and the data, cut into modules. Pieces are built when they are asked for
 local largest = 1024
@@ -130,7 +136,7 @@ function Loader.open(folder: any): any
 		end
 	end
 	local drawing: { [string]: boolean } = {}
-	local function picture(name: string): any
+	local function picture(name: string, live: boolean?): any
 		while drawing[name] do
 			task.wait()
 		end
@@ -150,6 +156,11 @@ function Loader.open(folder: any): any
 		for k = 0, n - 1 do
 			buffer.writeu32(px, k * 4, pal[buffer.readu8(raw, 768 + k) + 1])
 		end
+		if it.clear then
+			for k = 0, n - 1 do
+				buffer.writeu8(px, k * 4 + 3, buffer.readu8(raw, 768 + n + k))
+			end
+		end
 		-- as large as Roblox allows: if there is never room for one this size, halve it
 		local w, h = it.w, it.h
 		while true do
@@ -159,7 +170,12 @@ function Loader.open(folder: any): any
 				end, 20)
 				if im then
 					im:WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), px)
-					textures[it.name] = freeze(im, "a picture")
+					if live then
+						table.insert(Loader.held, im)
+						textures[it.name] = Content.fromObject(im)
+					else
+						textures[it.name] = freeze(im, "a picture")
+					end
 					break
 				end
 				largest = w // 2
@@ -185,6 +201,32 @@ function Loader.open(folder: any): any
 		breathe()
 		return textures[name]
 	end
+	-- a car's paint: its sheet, how much each part of it shines, and a tint that can change at any time
+	local paints: { [string]: any } = {}
+	local mixing: { [string]: boolean } = {}
+	local function paint(car: string): any
+		while mixing[car] do
+			task.wait()
+		end
+		if not paints[car] then
+			mixing[car] = true
+			local ok, e = pcall(function()
+				paints[car] = (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = picture("skin_" .. car, true), RoughnessMap = picture("shine_" .. car, true) })
+			end)
+			mixing[car] = nil
+			if not ok then
+				error(e, 0)
+			end
+		end
+		return paints[car]
+	end
+	-- arenas have their light painted in. A face that is side-on to the sun gets nothing from it, so that is how all of theirs are turned
+	local sun = Meta.sun
+	local aside: Vector3? = nil
+	if sun then
+		local l = math.sqrt(sun[1] * sun[1] + sun[3] * sun[3])
+		aside = Vector3.new(-sun[3] / l, 0, sun[1] / l)
+	end
 	local kept: { [any]: any } = {}
 	local stock = false
 	local function place(it: any, content: any): any
@@ -195,6 +237,11 @@ function Loader.open(folder: any): any
 			local c = Color3.fromRGB(it.rgb[1], it.rgb[2], it.rgb[3])
 			local shines = it.group == "lamp" or it.name == "glow" or string.sub(it.name, -4) == "_lit"
 			part.Color = if shines then Look.neon(c) else c
+		end
+		if it.kind == "skin" then
+			paint(it.group):Clone().Parent = part
+		elseif it.kind == "col" and (it.group == "thing" or it.group == "puff" or it.group == "heli") then
+			part.Color = Look.dim(part.Color)
 		end
 		if it.tex then
 			part.TextureContent = picture(it.tex)
@@ -221,8 +268,29 @@ function Loader.open(folder: any): any
 		end
 		breathe()
 		local o = nv * 6
-		local ids: { number }, keys: { { number } } = {}, {}
-		if it.kind == "uv" then
+		local still = if aside and it.group ~= "heli" then m:AddNormal(aside) else nil
+		if it.kind == "skin" then
+			local U, N = table.create(it.nu), table.create(it.nn)
+			for u = 0, it.nu - 1 do
+				U[u + 1] = m:AddUV(Vector2.new(buffer.readu16(raw, o + u * 4) / 16384, buffer.readu16(raw, o + u * 4 + 2) / 16384))
+			end
+			o += it.nu * 4
+			for u = 0, it.nn - 1 do
+				N[u + 1] = m:AddNormal(vector.normalize(vector.create(buffer.readi8(raw, o + u * 3), buffer.readi8(raw, o + u * 3 + 1), buffer.readi8(raw, o + u * 3 + 2))) :: any)
+			end
+			o += it.nn * 3
+			o += o % 2
+			breathe()
+			for t = 0, it.nt - 1 do
+				local a = o + t * 18
+				local f = m:AddTriangle(V[buffer.readu16(raw, a) + 1], V[buffer.readu16(raw, a + 2) + 1], V[buffer.readu16(raw, a + 4) + 1])
+				m:SetFaceUVs(f, { U[buffer.readu16(raw, a + 6) + 1], U[buffer.readu16(raw, a + 8) + 1], U[buffer.readu16(raw, a + 10) + 1] })
+				m:SetFaceNormals(f, { N[buffer.readu16(raw, a + 12) + 1], N[buffer.readu16(raw, a + 14) + 1], N[buffer.readu16(raw, a + 16) + 1] })
+				if t % 512 == 0 then
+					breathe()
+				end
+			end
+		elseif it.kind == "uv" then
 			local U = table.create(it.nu)
 			for u = 0, it.nu - 1 do
 				U[u + 1] = m:AddUV(Vector2.new(buffer.readu16(raw, o + u * 4) / 16384, buffer.readu16(raw, o + u * 4 + 2) / 16384))
@@ -232,6 +300,9 @@ function Loader.open(folder: any): any
 				local a = o + t * 12
 				local f = m:AddTriangle(V[buffer.readu16(raw, a) + 1], V[buffer.readu16(raw, a + 2) + 1], V[buffer.readu16(raw, a + 4) + 1])
 				m:SetFaceUVs(f, { U[buffer.readu16(raw, a + 6) + 1], U[buffer.readu16(raw, a + 8) + 1], U[buffer.readu16(raw, a + 10) + 1] })
+				if still then
+					m:SetFaceNormals(f, { still, still, still })
+				end
 				if t % 512 == 0 then
 					breathe()
 				end
@@ -239,28 +310,28 @@ function Loader.open(folder: any): any
 		elseif it.kind == "one" then
 			for t = 0, it.nt - 1 do
 				local a = o + t * 6
-				m:AddTriangle(V[buffer.readu16(raw, a) + 1], V[buffer.readu16(raw, a + 2) + 1], V[buffer.readu16(raw, a + 4) + 1])
-			end
-		else
-			-- a colour of its own for each face: plain ones, or a paint and a direction to be lit
-			local wide = if it.kind == "col" then 3 else 2
-			for c = 0, it.nc - 1 do
-				local a = o + c * wide
-				if wide == 3 then
-					ids[c + 1] = m:AddColor(Color3.fromRGB(buffer.readu8(raw, a), buffer.readu8(raw, a + 1), buffer.readu8(raw, a + 2)), 1)
-				else
-					local key = { buffer.readu8(raw, a), buffer.readu8(raw, a + 1) }
-					keys[c + 1] = key
-					ids[c + 1] = m:AddColor(if it.dir then Look.full(Meta.cars[it.group].pal, key[1]) else Look.wheel(Meta.cars[it.group].pal, key), 1)
+				local f = m:AddTriangle(V[buffer.readu16(raw, a) + 1], V[buffer.readu16(raw, a + 2) + 1], V[buffer.readu16(raw, a + 4) + 1])
+				if still then
+					m:SetFaceNormals(f, { still, still, still })
 				end
 			end
-			o += it.nc * wide
+		else
+			local ids: { number } = {}
+			-- a colour of its own for each face
+			for c = 0, it.nc - 1 do
+				local a = o + c * 3
+				ids[c + 1] = m:AddColor(Color3.fromRGB(buffer.readu8(raw, a), buffer.readu8(raw, a + 1), buffer.readu8(raw, a + 2)), 1)
+			end
+			o += it.nc * 3
 			o += o % 2
 			for t = 0, it.nt - 1 do
 				local a = o + t * 8
 				local f = m:AddTriangle(V[buffer.readu16(raw, a) + 1], V[buffer.readu16(raw, a + 2) + 1], V[buffer.readu16(raw, a + 4) + 1])
 				local c = ids[buffer.readu16(raw, a + 6) + 1]
 				m:SetFaceColors(f, { c, c, c })
+				if still then
+					m:SetFaceNormals(f, { still, still, still })
+				end
 				if t % 512 == 0 then
 					breathe()
 				end
@@ -270,7 +341,7 @@ function Loader.open(folder: any): any
 		local part = place(it, content)
 		last = os.clock() - 1
 		breathe()
-		local out: Made = { content = content, name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it, ids = ids, keys = keys }
+		local out: Made = { content = content, name = it.name, group = it.group, part = part, mesh = m, c = Vector3.new(it.c[1], it.c[2], it.c[3]) :: any, item = it }
 		if stock then
 			local first = table.clone(out)
 			first.part = part:Clone()
@@ -311,31 +382,7 @@ function Loader.open(folder: any): any
 		return part
 	end
 
-	-- one piece of a car: every face in it looks nearly the same way, so the light on it is one tint
-	local tints: { [any]: any } = {}
-	local counts: { [any]: any } = {}
-	local function tint(it: any): { Color3 }
-		local t = tints[it]
-		if not t or t.ver ~= Look.ver then
-			local count = counts[it]
-			if not count then
-				count = {}
-				counts[it] = count
-				local raw = read(it)
-				local ko = it.nv * 6
-				local to = ko + it.nc * 2
-				to += to % 2
-				for t = 0, it.nt - 1 do
-					local q = buffer.readu8(raw, ko + buffer.readu16(raw, to + t * 8 + 6) * 2)
-					count[q] = (count[q] or 0) + 1
-				end
-			end
-			t = { ver = Look.ver, c = Look.tints(Meta.cars[it.group].pal, count) }
-			tints[it] = t
-		end
-		return t.c
-	end
-	return { meta = Meta, build = build, tint = tint, breathe = breathe, picture = picture, fill = fill, sheet = sheet }
+	return { meta = Meta, build = build, breathe = breathe, picture = picture, fill = fill, sheet = sheet }
 end
 Loader.slice = 0.02
 

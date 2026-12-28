@@ -1,14 +1,18 @@
 --!native
 --!optimize 2
--- The light on the cars. Roblox's own light is off (the arena has its light painted in), so a car's colours are worked out here, in the
--- same four hard steps as in the original: every triangle knows its paint and one of 162 directions, and only what changes is updated.
+-- The light. Arenas have theirs painted in, and are turned side-on to Roblox's sun so that it leaves them alone (see Loader). The cars are
+-- lit by that sun: each has a painted sheet, and one tint a car brings in the colours of the arena, the shade and the scorch marks.
+local Lighting = game:GetService("Lighting")
 local Look: any = {}
-local SUN = vector.create(0, 1, 0)
-local L: any = { sunC = { 1, 1, 1 }, sunI = 3, sky = { 1, 1, 1 }, earth = { 0.1, 0.1, 0.1 }, hemi = 1 }
-local RAMP = { 70 / 255, 118 / 255, 205 / 255, 1 }
-local DIRS: { vector } = {}
-local max, min, clamp, floor = math.max, math.min, math.clamp, math.floor
-
+local max, clamp, asin, sqrt = math.max, math.clamp, math.asin, math.sqrt
+Look.BRIGHT = 2.6
+-- what that adds to a face turned right at the sun, and to one turned right away from it
+local SUNNY, BEHIND = 0.56 * Look.BRIGHT, 0.23 * Look.BRIGHT
+-- things that were painted for no light at all, and now get a little of the sun
+Look.DIM = (1 / (1 + SUNNY * 0.55)) ^ (1 / 2.2)
+function Look.dim(c: Color3): Color3
+	return Color3.new(c.R * Look.DIM, c.G * Look.DIM, c.B * Look.DIM)
+end
 -- the finish that lies over the whole picture in the original: brightness rolled off, colours a little stronger, shadows toward blue
 local function finish(r: number, g: number, b: number): Color3
 	r *= 1.12
@@ -29,105 +33,37 @@ local function finish(r: number, g: number, b: number): Color3
 end
 Look.finish = finish
 
--- paint in the light. step: 0 in shadow, 1 to 4 toward the sun. up: which way it faces, -1 to 1
-local function lit(p: { number }, step: number, up: number): Color3
-	local s = (if step == 0 then 0 else RAMP[step] * L.sunI) / math.pi
-	local h = up * 0.5 + 0.5
-	local e = L.hemi / math.pi
-	local function c(i: number): number
-		return (p[i] / 255) ^ 2.2 * (s * L.sunC[i] + e * (L.earth[i] * (1 - h) + L.sky[i] * h))
-	end
-	return finish(c(1), c(2), c(3))
+local function straight(c: Color3): { number }
+	return { c.R ^ 2.2, c.G ^ 2.2, c.B ^ 2.2 }
 end
-local UPS = 7
-local tables: { [any]: { { Color3 } } } = {}
+Look.ver, Look.SUN, Look.open, Look.shade = 0, vector.create(0, 1, 0), Color3.new(1, 1, 1), Color3.new(0.5, 0.5, 0.5)
 -- every arena has its own sun and sky
-Look.ver = 0
 function Look.setLight(sun: any, light: any)
-	SUN, L = vector.create(sun[1], sun[2], sun[3]), light
-	Look.SUN = SUN
+	Look.SUN = vector.create(sun[1], sun[2], sun[3])
 	Look.ver += 1
-	table.clear(tables)
-end
-function Look.setDirs(dirs: any)
-	for i, d in dirs do
-		DIRS[i] = vector.create(d[1], d[2], d[3])
-	end
-end
-local function ready(pal: any): { { Color3 } }
-	local t = tables[pal]
-	if not t then
-		t = {}
-		for i, p in pal do
-			local row = table.create(5 * UPS)
-			for step = 0, 4 do
-				for u = 0, UPS - 1 do
-					row[step * UPS + u + 1] = lit(p, step, u / (UPS - 1) * 2 - 1)
-				end
-			end
-			t[i] = row
+	-- the hour and the place on earth where the sun stands like that
+	local up = asin(clamp(sun[3], -0.9, 0.9))
+	Lighting.GeographicLatitude = math.deg(up) + 23.5
+	Lighting.ClockTime = 12 + math.deg(asin(clamp(-sun[1] / sqrt(1 - sun[3] * sun[3]), -0.99, 0.99))) / 15
+	Lighting.Brightness = Look.BRIGHT
+	-- a mid grey as the original draws it here, against the same grey on the sheet
+	local grey = 0.3
+	local sheet = straight(finish(grey * 1.35, grey * 1.35, grey * 1.35))
+	local function tint(s: number, h: number, sunny: number): Color3
+		local e = {}
+		for i = 1, 3 do
+			e[i] = grey * (s * light.sunI * light.sunC[i] + light.hemi * (light.earth[i] * (1 - h) + light.sky[i] * h)) / math.pi
 		end
-		tables[pal] = t
+		local c = straight(finish(e[1], e[2], e[3]))
+		return Color3.new((c[1] / sheet[1] / (1 + sunny)) ^ (1 / 2.2), (c[2] / sheet[2] / (1 + sunny)) ^ (1 / 2.2), (c[3] / sheet[3] / (1 + sunny)) ^ (1 / 2.2))
 	end
-	return t
+	Look.open, Look.shade = tint(1, 0.8, SUNNY * 0.42), tint(0.06, 0.8, SUNNY * 0.5)
 end
-
--- a paint as it is put on the mesh: in a strong white light. What an arena's own light makes of it is a tint over that
-local bases: { [any]: { Color3 } } = {}
-function Look.full(pal: any, q: number): Color3
-	local B = bases[pal]
-	if not B then
-		B = {}
-		for i, p in pal do
-			B[i] = finish((p[1] / 255) ^ 2.2 * 1.45, (p[2] / 255) ^ 2.2 * 1.45, (p[3] / 255) ^ 2.2 * 1.45)
-		end
-		bases[pal] = B
-	end
-	return B[q + 1]
-end
--- what to tint a piece with at each step of light, so that its paints come out right. count: how much of it is which paint
-function Look.tints(pal: any, count: { [number]: number }): { Color3 }
-	local T, out = ready(pal), {}
-	for at = 1, 5 * UPS do
-		local r, g, b, wr, wg, wb = 0, 0, 0, 0, 0, 0
-		for q, n in count do
-			local c, f = T[q + 1][at], Look.full(pal, q)
-			r, g, b = r + c.R * n, g + c.G * n, b + c.B * n
-			wr, wg, wb = wr + f.R * n, wg + f.G * n, wb + f.B * n
-		end
-		out[at] = Color3.new(min(1, r / max(wr, 1e-6)), min(1, g / max(wg, 1e-6)), min(1, b / max(wb, 1e-6)))
-	end
-	return out
-end
-
--- A painter for one car. pieces: { part, dir, tint }
-function Look.painter(pieces: { any })
-	local was = table.create(#pieces, -1)
-	-- left, roof, nose: the car's own directions. shade: something stands between it and the sun. hurt: scorched. ghost: hardly there
-	return function(l: vector, u: vector, f: vector, shade: boolean, hurt: number, again: boolean)
-		local k = 1 - 0.55 * hurt
-		for i, q in pieces do
-			local d = DIRS[q.dir]
-			local n = l * d.x + u * d.y + f * d.z
-			local step = if shade then 0 else min(3, floor((vector.dot(n, SUN) * 0.5 + 0.5) * 4)) + 1
-			local at = step * UPS + clamp(floor((n.y * 0.5 + 0.5) * (UPS - 1) + 0.5), 0, UPS - 1) + 1
-			if at ~= was[i] or again then
-				was[i] = at
-				local c = q.tint[at]
-				q.part.Color = if hurt > 0 then Color3.new(c.R * k, c.G * k * 0.97, c.B * k * 0.95) else c
-			end
-		end
-	end
-end
--- wheels turn too fast for that: their sides are lit, their treads are not, and an arena's light is one tint over them
-function Look.wheel(pal: any, key: { number }): Color3
-	local c, d = Look.full(pal, key[1]), DIRS[key[2] + 1]
-	local k = if math.abs(d.x) > 0.55 then 1 else 0.5
-	return Color3.new(c.R * k, c.G * k, c.B * k)
-end
-local grey = { { 90, 90, 90 } }
-function Look.wheelTint(): Color3
-	return Look.tints(grey, { [0] = 1 })[3 * UPS + 4]
+-- the tint for a car. shade: 0 in the sun, 1 out of it. hurt: how scorched it is
+function Look.car(shade: number, hurt: number): Color3
+	local c: Color3 = if shade <= 0 then Look.open elseif shade >= 1 then Look.shade else Look.open:Lerp(Look.shade, shade)
+	local k = 1 - 0.55 * hurt
+	return if hurt > 0 then Color3.new(c.R * k, c.G * k * 0.97, c.B * k * 0.95) else c
 end
 -- Roblox's Neon shines about half as bright again, which turns a warm yellow lime. This is the colour to ask for to get the one that is meant
 function Look.neon(c: Color3): Color3

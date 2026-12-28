@@ -94,7 +94,7 @@ function Fx.new(folder: any, pack: any): any
 	self.beams, self.skids, self.si = neon("Part", 6, Vector3.new(0.1, 0.1, 1)), neon("Part", 90, Vector3.new(0.26 * S, 0.05, 0.75 * S)), 0
 	for _, q in self.skids do
 		q.Material = Enum.Material.SmoothPlastic
-		q.Color = Color3.fromRGB(38, 28, 40)
+		q.Color = Look.dim(Color3.fromRGB(38, 28, 40))
 		q.Transparency = 0.45
 	end
 	self.domes = neon("Part", 2, Vector3.new(1, 1, 1))
@@ -104,7 +104,7 @@ function Fx.new(folder: any, pack: any): any
 	self.star.part.Material = Enum.Material.Neon
 	self.ring.part.Material = Enum.Material.Neon
 	self.stars, self.rings = many(self.star.part, 20), many(self.ring.part, 16)
-	self.scorch.part.Color = Color3.fromRGB(38, 28, 40)
+	self.scorch.part.Color = Look.dim(Color3.fromRGB(38, 28, 40))
 	self.scorchSize = self.scorch.part.Size
 	self.marks, self.mi = many(self.scorch.part, 22), 0
 	-- firelight on the ground: a patch of glow. Roblox's own lights would have to work the whole arena out again
@@ -166,7 +166,7 @@ function Fx.shard(self: any, p: vector, v: vector, o: any)
 	local s = o.s or rand(0.08, 0.3)
 	q.Size = Vector3.new(1.6 * s * S, 0.5 * s * S, 1.9 * s * S)
 	local c = o.col or CARBON
-	q.Color = Look.finish(c[1] * 1.2, c[2] * 1.2, c[3] * 1.2)
+	q.Color = Look.dim(Look.finish(c[1] * 1.2, c[2] * 1.2, c[3] * 1.2))
 	table.insert(self.B, { p = p, v = v, q = CFrame.Angles(rand(0, 6), rand(0, 6), 0), w = anyway() :: any, ws = rand(4, 18), t = 0, L = o.life or rand(1.6, 3.4), part = q, trail = o.trail or false, tt = 0, s = s })
 end
 function Fx.glow(self: any, list: { any }, life: number, f: (any, number) -> ())
@@ -225,7 +225,7 @@ function Fx.mark(self: any, p: vector, r: number, col: Color3?)
 	local up = vec(nx, ny, nz)
 	local side = vector.normalize(vector.cross(up, vec(0, 0, 1)))
 	q.Transparency = 0.25
-	q.Color = col or Color3.fromRGB(38, 28, 40)
+	q.Color = Look.dim(col or Color3.fromRGB(38, 28, 40))
 	q.Size = Vector3.new(self.scorchSize.X * r, 0.05, self.scorchSize.Z * r)
 	q.CFrame = CFrame.fromMatrix((vec(p.x, g, p.z) + up * 0.03) * S :: any, side :: any, up :: any) * CFrame.Angles(0, rand(0, 6), 0)
 end
@@ -363,12 +363,12 @@ function Fx.thing(self: any, name: string, scale: number): any
 			if name == "orb" then
 				q.Shape, q.Material, q.Color, q.Size = Enum.PartType.Ball, Enum.Material.Neon, rgb(200, 240, 255), Vector3.new(0.6 * S, 0.6 * S, 0.6 * S)
 			else
-				q.Color, q.Size = rgb(23, 22, 26), Vector3.new(0.1 * S, 0.1 * S, 1)
+				q.Color, q.Size = Look.dim(rgb(23, 22, 26)), Vector3.new(0.1 * S, 0.1 * S, 1)
 			end
 			add(q, CFrame.new())
 		elseif name == "oil" then
 			local q = Loader.copy(self.oil)
-			q.Color, q.Transparency, q.Material = rgb(26, 20, 36), 0, Enum.Material.SmoothPlastic
+			q.Color, q.Transparency, q.Material = Look.dim(rgb(26, 20, 36)), 0, Enum.Material.SmoothPlastic
 			add(q, CFrame.new())
 		else
 			for _, n in { name, name .. "_lit" } do
@@ -833,7 +833,7 @@ function Fx.step(self: any, dt: number)
 				if stage == 0 then
 					local c = self.tint[q.c]
 					if not c then
-						c = Look.finish(q.c[1] * 1.22, q.c[2] * 1.22, q.c[3] * 1.22)
+						c = Look.dim(Look.finish(q.c[1] * 1.22, q.c[2] * 1.22, q.c[3] * 1.22))
 						self.tint[q.c] = c
 					end
 					q.part.Color = c

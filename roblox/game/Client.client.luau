@@ -31,7 +31,7 @@ local function over(t: any): any
 	t.ZIndex = 51
 	return t
 end
-over(Ui.text(cover, "SPLINTERED CARBON", U(0.5, 0, 0.42, 0), U(0.9, 0, 0, 80), 0.5, 0.5, 72, Ui.BONE, Ui.M))
+local title = over(Ui.text(cover, "SPLINTERED CARBON", U(0.5, 0, 0.42, 0), U(0.9, 0, 0, 80), 0.5, 0.5, 72, Ui.BONE, Ui.M))
 local note = over(Ui.text(cover, "Starting", U(0.5, 0, 0.54, 0), U(0.86, 0, 0, 40), 0.5, 0.5, 24, Ui.DIM, Ui.M))
 note.TextWrapped = true
 local track = over(Ui.box(cover, U(0.5, 0, 0.6, 0), U(0.36, 0, 0, 8), 0.5, 0.5, Ui.PLUM, 0))
@@ -53,7 +53,7 @@ fit()
 cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
 local function main()
-	-- ---------------------------------------------------------------- light: none of Roblox's, all of it is painted in
+	-- ---------------------------------------------------------------- light: the arenas have theirs painted in, and the sun is for the cars (see Look)
 	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.new(1, 1, 1), Color3.new(1, 1, 1)
 	Lighting.Brightness, Lighting.GlobalShadows, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation, Lighting.FogEnd = 0, false, 0, 0, 0, 1e6
 	for _, c in Lighting:GetChildren() do
@@ -85,7 +85,10 @@ local function main()
 
 	progress(0.02, "Unpacking the cars")
 	local pack = Loader.open(SC:WaitForChild("Cars"))
-	Look.setDirs(pack.meta.dirs)
+	-- the title as soon as there is one. Plain letters stand in until then
+	local logo = pack.picture("logo")
+	over(Ui.logo(cover, logo, U(0.5, 0, 0.5, -28), 620, 0.5, 1))
+	title.Visible = false
 	pack.fill(function(k)
 		progress(0.04 + 0.9 * k, "Building the cars and weapons")
 	end)
@@ -360,7 +363,7 @@ local function main()
 	menu = Menu.new({
 		gui = gui, save = save, order = Rules.ORDER, maps = Arena.Maps, free = FREE, changed = changed, play = play, resume = resume,
 		picture = function(k: string): any
-			return pack.picture("pic_" .. k)
+			return pack.picture(if k == "logo" then k else "pic_" .. k)
 		end,
 		car = function(k: string)
 			pickCar(k)
@@ -850,6 +853,24 @@ local function main()
 				me.sp = 1
 			elseif k == GO.Minus then
 				snd:report()
+				-- fifteen seconds of frames: how many, and the slow ones
+				local list, last = {}, os.clock()
+				local c: RBXScriptConnection
+				c = Run.Heartbeat:Connect(function()
+					local n = os.clock()
+					table.insert(list, (n - last) * 1000)
+					last = n
+				end)
+				task.delay(15, function()
+					c:Disconnect()
+					local sum = 0
+					for _, v in list do
+						sum += v
+					end
+					table.sort(list)
+					local stats: any = game:GetService("Stats")
+					print(string.format("frames a second %.0f, 1 in 100 slower than %.1f ms, worst %.1f ms, drawn in %d calls, %d triangles", #list / sum * 1000, list[math.ceil(#list * 0.99)], list[#list], stats.SceneDrawcallCount, stats.SceneTriangleCount))
+				end)
 			elseif k == GO.RightBracket then
 				local b, d = nil :: any, 1e9
 				for _, f in G:list() do

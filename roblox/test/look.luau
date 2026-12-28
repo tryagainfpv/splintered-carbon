@@ -1,14 +1,18 @@
 local function inworld(o) while o do if o == workspace then return true end o = INST[o] and INST[o].Parent end return false end
 local done = {}
 local function c3(c) return string.format("%d,%d,%d", c.R * 255, c.G * 255, c.B * 255) end
+local function skinof(o) for _, k in INST[o].kids or {} do if k.ClassName == "SurfaceAppearance" then return k end end return nil end
+local function skinned(o) local k = skinof(o) return if k then INST[k].map.id else nil end
+local function coat(o) local k = skinof(o) return c3(if k then k.Color else o.Color) end
 local function look(name)
+	local lk = cr({ path = "Look" }) print(string.format("L %s %.4f,%.4f,%.4f %.3f", name, lk.SUN.x, lk.SUN.y, lk.SUN.z, lk.BRIGHT))
 	-- what is in the picture
 	for _, o in ipairs(INST) do if (o.ClassName == "MeshPart" or o.ClassName == "Part" or o.ClassName == "WedgePart") and inworld(o) and o.Transparency < 0.99 and o.CFrame.Position.y > -900 then
 		local m = INST[o].item local C = o.CFrame
 		if m then local body = #m.c > 0 local id = m.id .. ("")
 			if not done[m.id] then done[m.id] = true local a = { "G " .. m.id .. " " .. #m.v } for _, v in m.v do table.insert(a, string.format("%.3f,%.3f,%.3f", v.x, v.y, v.z)) end table.insert(a, "T") for _, t in m.t do table.insert(a, string.format("%d,%d,%d,%d", t[1], t[2], t[3], t.col or 0) .. (if t.uv then string.format(",%.5f,%.5f,%.5f,%.5f,%.5f,%.5f", m.u[t.uv[1]].X, m.u[t.uv[1]].Y, m.u[t.uv[2]].X, m.u[t.uv[2]].Y, m.u[t.uv[3]].X, m.u[t.uv[3]].Y) else "")) end print(table.concat(a, " ")) end
 			local cc = "" if #m.c > 0 then local a = {} for _, c in m.c do table.insert(a, c3(c)) end cc = table.concat(a, ";") end
-			print(string.format("M %s %d %s %s %.3f %s %.4f,%.4f,%.4f %.3f,%.3f,%.3f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %s", name, m.id, if INST[o].TextureContent then INST[o].TextureContent.was.id else "0", o.Material.Name, o.Transparency, c3(o.Color), o.Size.x / math.max(m.size.x, 1e-6), o.Size.y / math.max(m.size.y, 1e-6), o.Size.z / math.max(m.size.z, 1e-6), C.Position.x, C.Position.y, C.Position.z, C.x.x, C.x.y, C.x.z, C.y.x, C.y.y, C.y.z, C.z.x, C.z.y, C.z.z, cc))
+			print(string.format("M %s %d %s %s %.3f %s %.4f,%.4f,%.4f %.3f,%.3f,%.3f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %s", name, m.id, skinned(o) or (if INST[o].TextureContent then INST[o].TextureContent.was.id else "0"), o.Material.Name, o.Transparency, coat(o), o.Size.x / math.max(m.size.x, 1e-6), o.Size.y / math.max(m.size.y, 1e-6), o.Size.z / math.max(m.size.z, 1e-6), C.Position.x, C.Position.y, C.Position.z, C.x.x, C.x.y, C.x.z, C.y.x, C.y.y, C.y.z, C.z.x, C.z.y, C.z.z, cc))
 		else print(string.format("M %s 0 %s %s %.3f %s %.4f,%.4f,%.4f %.3f,%.3f,%.3f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %.4f,%.4f,%.4f ", name, o.ClassName, o.Material.Name, o.Transparency, c3(o.Color), o.Size.x, o.Size.y, o.Size.z, C.Position.x, C.Position.y, C.Position.z, C.x.x, C.x.y, C.x.z, C.y.x, C.y.y, C.y.z, C.z.x, C.z.y, C.z.z)) end
 	end end
 	local C = cam.CFrame print(string.format("S %s %.3f %.3f,%.3f,%.3f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %.4f,%.4f,%.4f", name, cam.FieldOfView, C.Position.x, C.Position.y, C.Position.z, C.x.x, C.x.y, C.x.z, C.y.x, C.y.y, C.y.z, C.z.x, C.z.y, C.z.z))
