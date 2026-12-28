@@ -8,13 +8,13 @@ local Garage: any = {}
 
 Garage.FREE = { ironwake = true, tensile = true, warhorse = true }
 Garage.PASS = {
-	sharkbite = 0,
-	lastfare = 0,
-	scorpion = 0,
-	frostbite = 0,
-	crusher = 0,
-	deadweight = 0,
-	marrow = 0,
+	sharkbite = 2134000141,
+	lastfare = 2133801852,
+	scorpion = 2134157548,
+	frostbite = 2133743940,
+	crusher = 2133839944,
+	deadweight = 2134344408,
+	marrow = 2133690163,
 }
 
 local known: { [Player]: { [string]: boolean } } = {}
