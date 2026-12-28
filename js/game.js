@@ -27,11 +27,9 @@ export class Fighter{
   get mid(){return o.set(this.b.p.x,this.b.p.y+this.spec.roof*.5,this.b.p.z).clone()}
   foe(f){return f!==this&&!f.dead&&(this.team<0||f.team!==this.team)}
 }
-// which arena: its place in MAPKEYS, or TURNS for the next one each round
-export const TURNS=9;
 export class Game{
   constructor(scene,fx,snd,net,art,ui){Object.assign(this,{scene,fx,snd,net,art,ui});this.f=new Map;this.me=null;this.shots=[];this.mines=new Map;this.jobs=[];this.mode=0;this.bots=true;this.sc={};this.tm={};this.left=ROUND;this.over=0;this.round=1;this.hq=new Map;this.sent=0;this.t=0;this.lv=0;
-    const k=new Kit;missile(k);this.mg=k.build();const kj=new Kit;javelin(kj);this.jg=kj.build();this.javs=[];this.oils=[];this.ropes=[];this.rj=new Map;this.orbG=new THREE.IcosahedronGeometry(.3,2);net.onEvent=(e,p)=>this.hear(e,p);net.onChange=()=>{this.roster();ui.net()};net.onGone=()=>{this.roster();ui.toast('The lobby closed. You are playing on your own now.')}}
+    const k=new Kit;missile(k);this.mg=k.build();const kj=new Kit;javelin(kj);this.jg=kj.build();this.javs=[];this.oils=[];this.ropes=[];this.rj=new Map;this.orbG=new THREE.IcosahedronGeometry(.3,2);net.onEvent=(e,p)=>this.hear(e,p);net.onChange=()=>{this.roster();ui.net()};net.onGone=()=>{this.roster();ui.toast('The room closed. You are playing on your own now.')}}
   get D(){return LEVELS[this.lv]||LEVELS[0]}
   get list(){return[...this.f.values()]}
   // ---- who is here
@@ -48,16 +46,20 @@ export class Game{
   teams(){const L=this.list;if(this.mode){const n=[0,0];for(const f of L)if(this.tm[f.id]>=0)n[this.tm[f.id]]++;for(const f of L)if(!(this.tm[f.id]>=0)){const t=n[0]<=n[1]?0:1;this.tm[f.id]=t;n[t]++}for(const f of L.filter(f=>f.bot)){const t=this.tm[f.id];if(n[t]>n[1-t]+1){this.tm[f.id]=1-t;n[t]--;n[1-t]++}}}else this.tm={};for(const f of L)this.side(f,this.mode?this.tm[f.id]??0:-1)}
   side(f,t){if(f.team!==t){f.team=t;f.look()}}
   // ---- matches
-  // which arena: 0 and 1 are fixed, 2 takes turns
-  mapFor(){return MAPKEYS[this.mp===TURNS?(MAPKEYS.indexOf(map)+(this.round?1:0))%MAPKEYS.length:this.mp||0]}
+  // the next arena. On your own you pick it. With company everyone votes: most votes wins, and a tie is settled at random between the arenas
+  // that tied. Votes carry the number of the round, so an old one never counts. Nobody chose: any arena but this one
+  pickMap(i){if(!(this.over>0)||!MAPKEYS[i])return;this.net.put({v:this.myV=[this.round,i]});this.ui.votes?.()}
+  get people(){return 1+(this.net.room?this.net.peers.size:0)}
+  votes(){const n=MAPKEYS.map(()=>0);let all=0;for(const v of[this.myV,...(this.net.room?[...this.net.peers.values()].map(p=>p.d.v):[])])if(Array.isArray(v)&&v[0]===this.round&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<n.length){n[v[1]]++;all++}return{n,all}}
+  nextMap(){const{n,all}=this.votes(),top=Math.max(...n);return pick(MAPKEYS.filter((k,i)=>all?n[i]===top:k!==map))}
   goTo(k){if(k===map||!MAPS[k])return;this.wipe();setMap(k);this.art.show();this.fx.settle(this.art.look);for(const w of barrels){w.gone=0;w.hp=5;w.m.visible=true}for(const f of this.list){f.ai=null;if(f.local){f.dead=true;f.back=.4;if(f.m)f.m.root.visible=false}}this.ui.arena?.()}
   // pickups: what comes next, and where. Drawn at random, except that there is always some repair and some armor about
   draw(p){const n=k=>pads.reduce((s,q)=>s+(q!==p&&(q.back?q.nk:q.k)===k?1:0),0),r=Math.random(),k=n('heal')<3?'heal':n('armor')<2?'armor':r<.13?'heal':r<.24?'armor':r<.38?'turbo':pick(MIX),used=new Set(pads.map(q=>q===p?p.s:q.ns>=0?q.ns:q.s)),free=[];for(let i=0;i<spots.length;i++)if(!used.has(i))free.push(i);return[k,pick(free)]}
   deal_(){for(const p of pads){p.s=p.ns=-1;p.back=1;p.nk=''}for(const p of pads){lay(p,...this.draw(p));p.ch=this.t}}
-  begin(mode=this.mode){this.mode=mode;if(this.net.isHost)this.goTo(this.mapFor());this.round++;this.sc={};this.tm={};this.left=ROUND;this.over=0;this.fresh();this.roster();this.tell(true)}
+  begin(mode=this.mode,k=map){this.mode=mode;if(this.net.isHost)this.goTo(k);this.round++;this.sc={};this.tm={};this.left=ROUND;this.over=0;this.fresh();this.roster();this.tell(true)}
   fresh(){for(const f of this.list)if(f.local){f.dead=true;f.back=.1;f.m.root.visible=false}if(this.net.isHost)this.deal_();else for(const p of pads)p.ch=-9;this.ui.round?.()}
-  finish(){this.over=12;this.ui.results();this.tell(true)}
-  tell(now){const n=this.net;if(!n.room||!n.isHost)return;if(!now&&this.t-this.sent<1)return;this.sent=this.t;n.put({m:{r:this.round,md:this.mode,lv:this.lv,l:Math.round(this.left),o:Math.round(this.over*10)/10,sc:this.sc,tm:this.tm,mp:map,pk:pads.map(p=>p.back?p.nk+'.'+p.ns:p.k+'.'+p.s),b:this.list.filter(f=>f.bot).map(f=>[f.id,f.name,f.car])}});n.advertise(this.me.name,this.mode)}
+  finish(){this.over=15;this.ui.results();this.tell(true)}
+  tell(now){const n=this.net;if(!n.room||!n.isHost)return;if(!now&&this.t-this.sent<1)return;this.sent=this.t;n.put({m:{r:this.round,md:this.mode,lv:this.lv,l:Math.round(this.left),o:Math.round(this.over*10)/10,sc:this.sc,tm:this.tm,mp:map,pk:pads.map(p=>p.back?p.nk+'.'+p.ns:p.k+'.'+p.s),b:this.list.filter(f=>f.bot).map(f=>[f.id,f.name,f.car])}});n.advertise(this.me.name,this.mode,MAPKEYS.indexOf(map))}
   hearHost(){const n=this.net,m=n.peers.get(n.hostId)?.d.m;if(!m||m===this.hm)return;this.hm=m;const first=!this.synced;this.synced=true;if(MAPS[m.mp])this.goTo(m.mp);this.mode=m.md===1?1:0;this.lv=[0,1,2,3].includes(m.lv)?m.lv:0;if(m.sc&&typeof m.sc==='object')this.sc=m.sc;this.tm=m.tm&&typeof m.tm==='object'?m.tm:{};if(Number.isFinite(m.l))this.left=m.l;const was=this.over;this.over=+m.o||0;if(this.over>0&&!was)this.ui.results();if(m.r!==this.round){this.round=m.r|0;if(!first)this.fresh();this.ui.round?.()}
     // the host's word on what lies where, unless a pickup changed hands a moment ago and the news is still on its way
     if(Array.isArray(m.pk))pads.forEach((p,i)=>{const[k,q]=String(m.pk[i]).split('.'),n=+q;if(!this.art.KIND[k]||!spots[n]||this.t-p.ch<1.6)return;if((p.back?p.nk:p.k)===k&&(p.back?p.ns:p.s)===n)return;if(p.back&&p.s>=0){p.nk=k;p.ns=n}else lay(p,k,n);p.ch=this.t});this.roster();for(const f of this.list)this.side(f,this.mode?(this.tm[f.id]===1?1:0):-1)}
@@ -175,7 +177,7 @@ export class Game{
     else if(k==='u'){const f=own(x[0]);if(f&&N(x[1],x[2]))this.act(f,x[1],x[2],false,String(x[3]||''))}}
   // ---- a moment of the game
   step(dt){this.t+=dt;const n=this.net,host=n.isHost;if(!this.me)return;if(!host)this.hearHost();else this.synced=false;
-    if(this.over>0){if((this.over-=dt)<=0&&host)this.begin()}else if(this.tut);else if(host){this.left-=dt;if(this.left<=0)this.finish()}else this.left=Math.max(0,this.left-dt);
+    if(this.over>0){this.over-=dt;if(host&&this.over>3&&this.votes().all>=this.people){this.over=3;this.tell(true)}if(this.over<=0&&host)this.begin(this.mode,this.nextMap())}else if(this.tut);else if(host){this.left-=dt;if(this.left<=0)this.finish()}else this.left=Math.max(0,this.left-dt);
     for(const p of[...pads,...tutPads])if(p.back&&(p.s!==-1)){p.back=Math.max(0,p.back-dt);if(!p.back&&p.ns>=0){lay(p,p.nk,p.ns);this.fx.ring(p.x,p.y+.1,p.z,2.6,.4,this.art.KIND[p.k])}}for(const w of barrels)if(w.gone){w.gone-=dt;if(w.gone<=0){w.gone=0;w.hp=5;w.m.visible=true}}
     for(let i=0;i<this.jobs.length;i++){const j=this.jobs[i];if(j.s&&j.t<j.s.d&&j.t>0){const y=ground(j.s.x,j.s.z,30)+j.t*62;this.fx.spark(j.s.x+j.t*9,y,j.s.z,-9,-62,0,{life:.05,w:.09,len:.05,g:0,col:[8,3,.8],max:3})}if((j.t-=dt)<=0){this.jobs.splice(i--,1);j.f()}}
     const L=this.list;for(const f of L)if(f.local&&f.bot)f.dummy?f.b.ctl.hand=1:this.think(f,dt);

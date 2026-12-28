@@ -16,7 +16,7 @@ export class Net{
   others(rm){return rm.peers().filter(p=>p.kind==='viewer'&&!p.sameTab)}
   async host(pub){if(!this.lobby)return'off';const k=++this.turn,A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';for(let i=0;i<5;i++){let c='';for(let j=0;j<4;j++)c+=A[Math.floor(Math.random()*A.length)];let rm;try{rm=await this.enter(c,'new')}catch(e){if(e.code==='taken')continue;return'fail'}if(!this.lobby.p2p)await new Promise(r=>setTimeout(r,800));if(k!==this.turn){rm.leave();return'left'}if(this.others(rm).length){rm.leave();continue}this.pub=pub;this.wake();this.open(rm,c,Date.now());return'ok'}return'fail'}
   async join(c){if(!this.lobby)return'off';c=Net.clean(c);if(c.length!==4)return'short';const k=++this.turn;let rm;try{rm=await this.enter(c,'old')}catch(e){return['none','full'].includes(e.code)?e.code:'fail'}
-    let o=[];for(let i=0;i<16;i++){await new Promise(r=>setTimeout(r,200));if(k!==this.turn){rm.leave();return'left'}o=this.others(rm).filter(p=>+p.presence.t0);if(o.length&&i>3)break}if(!o.length){rm.leave();return'none'}if(o.length>=MAX){rm.leave();return'full'}this.pub=true;this.open(rm,c,Math.max(Date.now(),...o.map(p=>+p.presence.t0+1)));return'ok'}
+    let o=[];for(let i=0;i<16;i++){await new Promise(r=>setTimeout(r,200));if(k!==this.turn){rm.leave();return'left'}o=this.others(rm).filter(p=>+p.presence.t0);if(o.length&&i>3)break}if(!o.length){rm.leave();return'none'}if(o.length>=MAX){rm.leave();return'full'}this.pub=true;this.open(rm,c,Math.max(Date.now(),...o.map(p=>+p.presence.t0+1)));if(this.lobby.p2p)this.lobby.sleep();return'ok'}
   open(rm,c,t0){this.code=c;this.room=rm;this.t0=t0;this.peers.clear();this.log=[];this.off=rm.onPeers(()=>this.sync(),()=>{this.drop();this.onGone()});rm.presence({t0,...this.buf}).catch(()=>{});this.onChange()}
   drop(){this.room=null;this.peers.clear();this.code='';this.ad='';this.lobby?.presence({L:null}).catch(()=>{});this.onChange()}
   leave(){this.turn++;const rm=this.room;this.off?.();if(rm&&rm!==this.lobby)rm.leave();this.drop()}
@@ -34,6 +34,9 @@ export class Net{
   sample(o,id){const b=o.cars.get(id);if(!b?.length)return null;const t=performance.now()-o.off-110;let i=b.length-1;while(i>0&&b[i].t>t)i--;const A=b[i].s,B=b[i+1]?.s;
     if(B){const u=Math.max(0,Math.min(1,(t-b[i].t)/(b[i+1].t-b[i].t||1)));if(Math.hypot(A[0]-B[0],A[2]-B[2])>14)return B;let dot=0;for(let k=3;k<7;k++)dot+=A[k]*B[k];return A.map((a,k)=>k>10?B[k]:k>2&&k<7&&dot<0?a+(-B[k]-a)*u:a+(B[k]-a)*u)}
     const dt=Math.max(0,Math.min(.25,(t-b[i].t)/1000)),r=A.slice();r[0]+=A[7]*dt;r[1]+=A[8]*dt*.5;r[2]+=A[9]*dt;return r}
-  advertise(name,mode){if(!this.lobby)return;const on=this.room&&this.isHost&&this.pub,L=on?{c:this.code,n:name,p:this.peers.size+1,m:mode}:null,k=JSON.stringify(L);if(k!==this.ad){this.ad=k;this.lobby.presence({L}).catch(()=>{})}}
-  list(){if(!this.lobby)return[];const o=[],seen=new Set;for(const p of this.lobby.peers()){const L=p.presence?.L;if(p.sameTab||p.kind!=='viewer'||!L||typeof L!=='object')continue;const c=Net.clean(L.c);if(c.length!==4||seen.has(c))continue;seen.add(c);o.push({code:c,name:String(L.n||'Driver').slice(0,14),n:Math.max(1,Math.min(MAX,L.p|0)),mode:L.m===1?1:0})}return o}
+  advertise(name,mode,at){if(!this.lobby)return;const on=this.room&&this.isHost&&this.pub;
+    // whoever hosts keeps the room on the list, also after taking over from somebody who left
+    if(on&&this.lobby.p2p&&!['on','wait'].includes(this.lobby.state)&&!(performance.now()-this.woke<15000)){this.woke=performance.now();this.wake()}
+    const L=on?{c:this.code,n:name,p:this.peers.size+1,m:mode,a:at}:null,k=JSON.stringify(L);if(k!==this.ad){this.ad=k;this.lobby.presence({L}).catch(()=>{})}}
+  list(){if(!this.lobby)return[];const o=[],seen=new Set;for(const p of this.lobby.peers()){const L=p.presence?.L;if(p.sameTab||p.kind!=='viewer'||!L||typeof L!=='object')continue;const c=Net.clean(L.c);if(c.length!==4||seen.has(c))continue;seen.add(c);o.push({code:c,name:String(L.n||'Driver').slice(0,14),n:Math.max(1,Math.min(MAX,L.p|0)),mode:L.m===1?1:0,at:L.a|0})}return o}
 }

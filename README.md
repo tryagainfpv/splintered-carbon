@@ -14,6 +14,12 @@ Vehicular combat for up to eight players, in the browser. An original game with 
 - **Check the vehicles:** `npm run audit`. Required for every new vehicle, see [docs/ONBOARDING.md](docs/ONBOARDING.md).
 - **Rebuild the single file:** `npm run build`.
 
+## Rooms
+
+![The rooms screen](docs/rooms.jpg)
+
+**Play** shows the rooms that are open now and a button to host your own. A new room is full of bots, and everyone who joins takes over from one. Browsers connect straight to each other with PeerJS, and if the host leaves, somebody else takes over. If other players cannot be reached, hosting still gives you the fight with bots. Teams and bot difficulty are in the host's pause menu.
+
 ## Controls
 
 | Action | Keyboard | Controller |
@@ -53,7 +59,7 @@ The aircraft are original designs, modelled in Blender by `models/aircraft.py`.
 
 ![The aircraft](docs/aircraft.jpg)
 
-Pick one, or let them take turns each round. All of them follow the same rules, which `tests/arena.mjs` checks: no gap narrower than 8 m, broad ramps, and every place reachable. The layouts are in `js/maps.js`.
+A new room opens in any of them. After each fight the host picks the next one, or everyone votes if there are two or more people: most votes wins, and a tie is settled at random between the arenas that tied. All of them follow the same rules, which `tests/arena.mjs` checks: no gap narrower than 8 m, broad ramps, and every place reachable. The layouts are in `js/maps.js`.
 
 ## Vehicles
 
