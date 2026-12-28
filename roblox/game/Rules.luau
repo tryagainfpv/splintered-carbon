@@ -1712,7 +1712,12 @@ function Rules.sample(G: any, f: any): any
 	if not S or #S == 0 then
 		return nil
 	end
-	local t = os.clock() - f.off - 0.11
+	-- shown a little late, so that there is always a next place to go to: as late as this connection needs, and no more. It changes slowly
+	local now = os.clock()
+	local d = now - (f.seenT or now)
+	f.seenT = now
+	f.wait = (f.wait or 0.1) + clamp(clamp(0.05 + f.jit * 1.15, 0.065, 0.24) - (f.wait or 0.1), -0.02 * d, 0.05 * d)
+	local t = now - f.off - f.wait
 	local i = #S
 	while i > 1 and S[i].t > t do
 		i -= 1
@@ -1735,11 +1740,26 @@ end
 function Rules.state(G: any, f: any, s: any, sent: number)
 	local now = os.clock()
 	f.states = f.states or {}
-	f.off = if f.off and sent >= (f.lastS or 0) then min(f.off + 0.0002, now - sent) else now - sent
-	f.lastS, s.t = sent, sent
-	table.insert(f.states, s)
-	if #f.states > 20 then
-		table.remove(f.states, 1)
+	-- how the sender's time compares with mine: taken from the quickest ones. After a hitch over there it starts afresh
+	local gap = now - sent
+	if f.lastS and sent < f.lastS - 2 then
+		f.off, f.lastS = nil, nil -- a new start over there
+		table.clear(f.states)
+	end
+	f.off = if f.off and gap - f.off < 0.35 then min(f.off + max(0.00005, (gap - f.off - 0.2) * 0.1), gap) else gap
+	s.t = sent
+	-- how late the latest ones come, at worst
+	f.jit = max((f.jit or 0.045) * 0.998, min(gap - f.off, 0.2))
+	-- they can overtake one another on the way: each goes in where it belongs
+	local S = f.states
+	local i = #S + 1
+	while i > 1 and S[i - 1].t > sent do
+		i -= 1
+	end
+	table.insert(S, i, s)
+	f.lastS = S[#S].t
+	if #S > 20 then
+		table.remove(S, 1)
 	end
 end
 local function follow(f: any, s: any, dt: number)

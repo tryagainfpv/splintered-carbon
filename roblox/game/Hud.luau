@@ -32,6 +32,7 @@ function Hud.new(gui: any): any
 	self.mph = Ui.text(p, "", U(1, -16, 0, 108), O(120, 26), 1, 0, 19, Ui.BONE, Ui.R)
 	-- what is in its hands
 	local w = Ui.box(root, U(1, -26, 1, -24), O(310, 118), 1, 1, Ui.INK, 0.12)
+	self.panelL, self.panelR = p, w
 	self.wn = Ui.text(w, "", O(16, 6), O(220, 36), 0, 0, 27)
 	self.wc = Ui.text(w, "", U(1, -16, 0, 6), O(120, 36), 1, 0, 27, Ui.ACID, Ui.R)
 	self.wl = Ui.text(w, "", O(16, 44), U(1, -32, 0, 22), 0, 0, 17, Ui.DIM)
@@ -390,5 +391,11 @@ function Hud.step(self: any, dt: number, x: any)
 			e.n.Visible = false
 		end
 	end
+end
+-- on a phone the thumbs rest on the lower corners, so what is to be read goes to the upper left
+function Hud.thumbs(self: any)
+	local l, r = self.panelL, self.panelR
+	l.AnchorPoint, l.Position = Vector2.zero, O(26, 92)
+	r.AnchorPoint, r.Position = Vector2.zero, O(26, 242)
 end
 return Hud

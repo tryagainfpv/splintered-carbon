@@ -321,10 +321,7 @@ local function main()
 			end
 			return
 		end
-		if showcase then
-			showcase.m.dispose()
-			showcase = nil
-		end
+		-- (the car on show goes away in camera(), once the server has given you a real one)
 		Say:FireServer("car", save.car)
 		mode = "play"
 		menu:show("")
@@ -391,6 +388,7 @@ local function main()
 	local tapped: any = {}
 	if Input.TouchEnabled and not Input.KeyboardEnabled then
 		dev = "touch"
+		hud:thumbs()
 		local id: any, ox, oy = nil, 0, 0
 		local pad = Ui.box(hud.root, U(0, 0, 0.35, 0), U(0.36, 0, 0.65, 0), 0, 0, Ui.INK, 1)
 		pad.Active = true
@@ -577,6 +575,10 @@ local function main()
 			end
 			camS.snap = true
 		else
+			if showcase then
+				showcase.m.dispose()
+				showcase = nil
+			end
 			local b, s = me.b, me.spec
 			local J = me.jav
 			if J and not me.dead then
@@ -800,10 +802,10 @@ local function main()
 			events = {}
 		end
 		moved += dt
-		if G.me and moved > 0.05 then
-			moved = 0
+		if G.me and moved >= 0.032 then
+			moved = min(moved - 0.032, 0.03)
 			local j = G.me.jav
-			Move:FireServer(Wire.pack({ G.me }), if j then { j.p, j.d } else nil)
+			Move:FireServer(Wire.pack({ G.me }, G.t), if j then { j.p, j.d } else nil)
 		end
 		mark("rest")
 		measure(real, os.clock() - began)

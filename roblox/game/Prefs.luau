@@ -6,6 +6,7 @@ pcall(function()
 end)
 local now: { [Player]: any } = {}
 local dirty: { [Player]: boolean } = {}
+local busy = 0
 -- only what is expected, and only so much of it
 local function clean(x: any): any
 	if type(x) ~= "table" then
@@ -51,12 +52,29 @@ end
 function Prefs.save(p: Player)
 	local o = now[p]
 	if o and dirty[p] and store then
+		busy += 1
 		task.spawn(function()
-			pcall(function()
-				store:SetAsync("p" .. p.UserId, o)
-			end)
+			for _ = 1, 3 do
+				if pcall(function()
+					store:SetAsync("p" .. p.UserId, o)
+				end) then
+					break
+				end
+				task.wait(1)
+			end
+			busy -= 1
 		end)
 	end
 	now[p], dirty[p] = nil, nil
+end
+-- the server is about to go: save everybody, and wait until it is done
+function Prefs.close()
+	for p in now do
+		Prefs.save(p)
+	end
+	local t = os.clock()
+	while busy > 0 and os.clock() - t < 20 do
+		task.wait(0.1)
+	end
 end
 return Prefs

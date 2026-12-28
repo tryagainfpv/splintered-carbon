@@ -1,0 +1,13 @@
+import {execFileSync} from 'child_process';import fs from 'fs';import {TyreCore} from '/home/claude/combat/js/tyredsp.js';const R=44100;
+const dec=f=>{const b=execFileSync('ffmpeg',['-loglevel','error','-i',f,'-f','f32le','-ar','44100','-ac','1','-'],{maxBuffer:1e9});return new Float32Array(b.buffer,b.byteOffset,b.length/4)};
+const fx=dec('out/sc_effects.ogg'),L=JSON.parse(fs.readFileSync('out/list.json')),q=L.tone,a0=(q.a+.03)*R|0,n=.2*R|0,tone=fx.slice(a0,a0+n);
+const real=(()=>{const t=new TyreCore(R),d=new Float32Array(R*4);t.p={w:[0,1,2,3].map(i=>({slip:i>1?9:5,load:1,lock:0})),wet:0,rate:1};for(let i=0;i<d.length;i+=128)t.process(d.subarray(i,i+128),128);return d.slice(R)})();
+// five voices, their pitch and strength changed once a frame, as the game would
+const sp=[-.035,-.004,.055,.125,.5],h=[.95,1,.85,.75,.45];const made=new Float32Array(R*3);const w=whoosh();
+function whoosh(){const s=L.whoosh,a=s.a*R|0;return fx.slice(a,a+(s.l*R|0))}
+sp.forEach((s,v)=>{let p=Math.random()*n,wn=0,am=.6,g=0,sp1=.6;for(let i=0;i<made.length;i++){if(i%735===0){wn+=-wn*.1+(Math.random()+Math.random()-1)*.026;am=Math.random()<.12?.1:.3+Math.random()*1;sp1=.6*(1+s+wn+(Math.random()-.5)*.05)}g+=(am*h[v]-g)*.01;const k=p|0,f=p-k;made[i]+=(tone[k]*(1-f)+tone[(k+1)%n]*f)*g*.35;p+=sp1;if(p>=n)p-=n}});
+for(let t=0;t<made.length;t+=R*.11|0){const r=.75+Math.random()*.2;for(let i=0;i<R*.5&&t+i<made.length;i++)made[t+i]+=w[i*r|0]*.30*Math.min(1,(R*.5-i)/2000)}
+const N=8192;function bands(d){const e=new Float64Array(24);let c=0;for(let s=0;s+N<d.length;s+=N){for(let b=0;b<24;b++){let P=0;for(let m=0;m<3;m++){const f=150*(60)**((b+m/3)/24);let r=0,i=0;for(let k=0;k<N;k+=1){const a=2*Math.PI*f*k/R,z=d[s+k]*(.5-.5*Math.cos(2*Math.PI*k/N));r+=z*Math.cos(a);i+=z*Math.sin(a)}P+=r*r+i*i}e[b]+=P}c++;if(c>8)break}const m=Math.max(...e);return Array.from(e,x=>(10*Math.log10(x/m)).toFixed(0))}
+const rms=d=>Math.sqrt(d.reduce((a,v)=>a+v*v,0)/d.length);const env=d=>{const o=[];for(let i=0;i+882<d.length;i+=882)o.push(rms(d.subarray(i,i+882)));const m=o.reduce((a,v)=>a+v)/o.length;return Math.sqrt(o.reduce((a,v)=>a+(v-m)**2,0)/o.length)/m};
+console.log('Hz  ',Array.from({length:24},(_,b)=>(150*60**(b/24)).toFixed(0)).join(' '));console.log('real',bands(real).join(' '),'rms',rms(real).toFixed(3),'flutter',env(real).toFixed(2));console.log('made',bands(made).join(' '),'rms',rms(made).toFixed(3),'flutter',env(made).toFixed(2));
+let j=0;for(let i=0;i<n;i++)j=Math.max(j,Math.abs(tone[(i+1)%n]-tone[i]));console.log('seam',Math.abs(tone[0]-tone[n-1]).toFixed(3),'biggest step',j.toFixed(3),'gain',q.g)

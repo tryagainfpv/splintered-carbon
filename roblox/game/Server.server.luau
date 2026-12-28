@@ -26,7 +26,7 @@ local function serve(key: string)
 	end
 end
 
-type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number, ready: boolean?, car: string? }
+type Seat = { player: Player, f: any, jav: any, n: number, hurt: number, at: number, ready: boolean?, car: string?, wait: boolean? }
 local seats: { [Player]: Seat } = {}
 local order: { Player } = {}
 local out: { any } = {}
@@ -82,6 +82,10 @@ local function sit(p: Player, car: string)
 	if not s or not table.find(Rules.ORDER, car) or not Garage.owns(p, car) then
 		return
 	end
+	-- (asking Roblox who owns what takes a moment, and in that moment they may have left)
+	if seats[p] ~= s then
+		return
+	end
 	s.car = car
 	if s.f then
 		return
@@ -104,9 +108,11 @@ local function sit(p: Player, car: string)
 			id += 1
 		end
 		if id > Rules.MAX then
+			s.wait = true -- a full house: in as soon as somebody leaves
 			return
 		end
 	end
+	s.wait = false
 	s.f = G:fighter(id, string.sub(p.DisplayName, 1, 16), car, { user = p.UserId })
 	G.sc[id], G.tm[id] = nil, nil
 	Say:FireClient(p, "you", id, car)
@@ -268,7 +274,16 @@ Players.PlayerRemoving:Connect(function(p: Player)
 	if i then
 		table.remove(order, i)
 	end
+	for _, q in order do
+		local s = seats[q]
+		if s and s.wait and s.car then
+			sit(q, s.car)
+			break
+		end
+	end
 end)
+-- Roblox closes a server without much warning: what is still unsaved is saved first
+game:BindToClose(Prefs.close)
 Garage.start(function(p: Player)
 	Say:FireClient(p, "garage", Garage.list(p, Rules.ORDER))
 end)
@@ -297,8 +312,8 @@ Run.Heartbeat:Connect(function(dt: number)
 		out = {}
 	end
 	move += dt
-	if move > 0.05 then
-		move = 0
+	if move >= 0.032 then
+		move = math.min(move - 0.032, 0.03)
 		local jav, L = {}, {}
 		for _, f in G:list() do
 			if f.bot or f.states then
@@ -313,7 +328,7 @@ Run.Heartbeat:Connect(function(dt: number)
 		for _, j in G.javs do
 			table.insert(jav, { j.f.id, j.p, j.d })
 		end
-		local b = Wire.pack(L)
+		local b = Wire.pack(L, G.t)
 		for p, s in seats do
 			if s.ready then
 				Move:FireClient(p, b, jav)

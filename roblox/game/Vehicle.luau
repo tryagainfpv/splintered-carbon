@@ -114,6 +114,7 @@ function Vehicle.place(self: any, x: number, z: number, yaw: number, y: number?)
 	end
 	table.clear(self.events)
 	self.tip, self.held, self.pin = 0, 0, 0
+	self.keep, self.was = nil, nil
 	self:sync()
 end
 function Vehicle.sync(self: any)
@@ -158,9 +159,16 @@ end
 
 -- fixed steps of a sixtieth, whatever the frame rate
 function Vehicle.run(self: any, dt: number)
+	-- (put back what was changed for the eye, below)
+	local K = self.keep
+	if K then
+		self.l, self.u, self.f = K.l, K.u, K.f
+	end
 	self.left = min(self.left + dt, 0.1)
 	while self.left >= DT - 1e-6 do
 		self.left -= DT
+		self:sync()
+		self.was = { p = self.p, u = self.u, f = self.f }
 		if self.pos.y > 17 and self.v.y > 0 then
 			self.v = vec(self.v.x, self.v.y * 0.8, self.v.z)
 		end
@@ -176,6 +184,19 @@ function Vehicle.run(self: any, dt: number)
 		end
 	end
 	self:sync()
+	-- A screen rarely draws sixty times a second exactly. Shown is where the car was between the last two steps, or it would stutter.
+	-- What the physics goes on with is kept aside
+	local W = self.was
+	if W and mag(self.p - W.p) < 3 then
+		local a = clamp(self.left / DT, 0, 1)
+		self.keep = { l = self.l, u = self.u, f = self.f }
+		self.p = W.p + (self.p - W.p) * a
+		local f, u = vector.normalize(W.f + (self.f - W.f) * a), W.u + (self.u - W.u) * a
+		local l = vector.normalize(cross(u, f))
+		self.l, self.u, self.f = l, cross(f, l), f
+	else
+		self.keep = nil
+	end
 end
 
 function Vehicle.step(self: any)

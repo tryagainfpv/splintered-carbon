@@ -1,6 +1,6 @@
 --!native
 --!optimize 2
--- How cars travel between machines: 30 bytes each, twenty times a second. Small enough for eight cars in one packet
+-- How cars travel between machines: 30 bytes each, thirty times a second. Small enough for eight cars in one packet
 local vec = vector.create
 local Wire = {}
 local ONE = 30
@@ -28,9 +28,10 @@ end
 local function i16(b: buffer, o: number, v: number, k: number)
 	buffer.writei16(b, o, math.clamp(math.round(v * k), -32767, 32767))
 end
-function Wire.pack(cars: { any }): buffer
+-- t: the sender's own game time, which the cars moved by. (The clock on the wall runs unevenly against it, and that shows)
+function Wire.pack(cars: { any }, t: number): buffer
 	local b = buffer.create(8 + ONE * #cars)
-	buffer.writef64(b, 0, os.clock())
+	buffer.writef64(b, 0, t)
 	for i, f in cars do
 		local o, c = 8 + (i - 1) * ONE, f.b
 		buffer.writeu8(b, o, f.id)

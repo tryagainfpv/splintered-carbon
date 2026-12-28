@@ -13,20 +13,21 @@ local function look(name)
 	end end
 	local C = cam.CFrame print(string.format("S %s %.3f %.3f,%.3f,%.3f %.4f,%.4f,%.4f %.4f,%.4f,%.4f %.4f,%.4f,%.4f", name, cam.FieldOfView, C.Position.x, C.Position.y, C.Position.z, C.x.x, C.x.y, C.x.z, C.y.x, C.y.y, C.y.z, C.z.x, C.z.y, C.z.z))
 end
+local SCREEN, USC = cam.ViewportSize, 675 / 720
 local function glass(name)
 	local n = 0
 	local function esc(s) return (string.gsub(string.gsub(s, "\\", "\\\\"), '"', '\\"')) end
 	local function walk(o, X, Y, W, H, z, rot)
 		local d = INST[o] if d.Visible == false then return end
-		if o.ClassName == "ScreenGui" or o.ClassName == "Folder" then local s = 1 for _, k in d.kids do if k.ClassName == "UIScale" then s = INST[k].Scale end end for _, k in d.kids do walk(k, 0, 0, 1200, 675, 0, 0) end return end
+		if o.ClassName == "ScreenGui" or o.ClassName == "Folder" then local s = 1 for _, k in d.kids do if k.ClassName == "UIScale" then s = INST[k].Scale USC = s end end for _, k in d.kids do walk(k, 0, 0, SCREEN.X, SCREEN.Y, 0, 0) end return end
 		if not d.Size or type(d.Size) ~= "table" then return end
-		local s = 675 / 720 local p, q, a = d.Position or { 0, 0, 0, 0 }, d.Size, d.AnchorPoint or { X = 0, Y = 0 }
+		local s = USC local p, q, a = d.Position or { 0, 0, 0, 0 }, d.Size, d.AnchorPoint or { X = 0, Y = 0 }
 		local w, h = q[1] * W + q[2] * s, q[3] * H + q[4] * s local x, y = X + p[1] * W + p[2] * s - a.X * w, Y + p[3] * H + p[4] * s - a.Y * h
 		z = math.max(z, d.ZIndex or 1) local st, r for _, k in d.kids do if k.ClassName == "UIStroke" and INST[k].Enabled ~= false then st = c3(INST[k].Color) elseif k.ClassName == "UICorner" then r = 999 end end
 		local t = o.ClassName == "TextLabel" or o.ClassName == "TextButton" local img = o.ClassName == "ImageLabel" and d.ImageContent and (d.ImageContent.was or d.ImageContent.Object) n += 1
-		print(string.format('H %s {"x":%.1f,"y":%.1f,"w":%.1f,"h":%.1f,"c":"%s","a":%.2f,"z":%d,"r":%.1f%s%s%s%s}', name, x, y, w, h, c3(d.BackgroundColor3 or Color3.new(0, 0, 0)), if img then 1 else d.BackgroundTransparency or 0, z * 1000 + n, d.Rotation or 0, if st then ',"st":"' .. st .. '"' else "", if r then ',"o":999' else "", if img then ',"img":"' .. tostring(img.id) .. '"' else "", if t and d.Text ~= "" then string.format(',"t":"%s","p":%d,"tc":"%s","al":"%s","wr":%s,"top":%s,"b":%s', esc(string.gsub(string.gsub(d.Text, "\n", "<br>"), "size=\"13\"", "style='font-size:9px'")), d.TextSize, c3(d.TextColor3), if o.ClassName == "TextButton" then "center" else string.lower((d.TextXAlignment or { Name = "Center" }).Name), if d.TextWrapped then "true" else "false", if d.TextYAlignment and d.TextYAlignment.Name == "Top" then "true" else "false", if d.TextWrapped and o.ClassName ~= "TextButton" then "true" else "false") else ""))
+		print(string.format('H %s {"x":%.1f,"y":%.1f,"w":%.1f,"h":%.1f,"c":"%s","a":%.2f,"z":%d,"r":%.1f%s%s%s%s}', name, x, y, w, h, c3(d.BackgroundColor3 or Color3.new(0, 0, 0)), if img then 1 else d.BackgroundTransparency or 0, z * 1000 + n, d.Rotation or 0, if st then ',"st":"' .. st .. '"' else "", if r then ',"o":999' else "", if img then ',"img":"' .. tostring(img.id) .. '"' else "", if t and d.Text ~= "" then string.format(',"t":"%s","p":%d,"tc":"%s","al":"%s","wr":%s,"top":%s,"b":%s', esc(string.gsub(string.gsub(d.Text, "\n", "<br>"), "size=\"13\"", "style='font-size:9px'")), math.round(d.TextSize * USC / (675 / 720)), c3(d.TextColor3), if o.ClassName == "TextButton" then "center" else string.lower((d.TextXAlignment or { Name = "Center" }).Name), if d.TextWrapped then "true" else "false", if d.TextYAlignment and d.TextYAlignment.Name == "Top" then "true" else "false", if d.TextWrapped and o.ClassName ~= "TextButton" then "true" else "false") else ""))
 		for _, k in d.kids do walk(k, x, y, w, h, z, 0) end
 	end
-	walk(pg, 0, 0, 1200, 675, 0, 0)
+	walk(pg, 0, 0, SCREEN.X, SCREEN.Y, 0, 0)
 end
 local function snap(name) look(name) glass(name) end
